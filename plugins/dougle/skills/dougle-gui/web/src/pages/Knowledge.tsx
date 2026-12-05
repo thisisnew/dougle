@@ -134,12 +134,9 @@ interface Source { key: string; title: string; state: string; observed: string; 
 // The observed note as a short timeline: one item per date, with the dates set apart.
 function ObservedList({ observed }: { observed: string }) {
   const lines = observedLines(observed);
-  if (lines.length < 2) return <>{tok(lines[0] ?? '')}</>;
-  return (
-    <ul className="obs">{lines.map((line, n) => (
-      <li key={n}>{line.split(/(\d{4}-\d{2}-\d{2})/).map((part, k) => k % 2 ? <span key={k} className="obs-date">{part}</span> : tok(part))}</li>
-    ))}</ul>
-  );
+  const dated = (line: string) => line.split(/(\d{4}-\d{2}-\d{2})/).map((part, k) => k % 2 ? <span key={k} className="obs-date">{part}</span> : tok(part));
+  if (lines.length < 2) return <>{dated(lines[0] ?? '')}</>;
+  return <ul className="obs">{lines.map((line, n) => <li key={n}>{dated(line)}</li>)}</ul>;
 }
 
 export function PageSources() {
