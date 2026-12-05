@@ -230,6 +230,7 @@ select:focus { outline: none; border-color: var(--accent); box-shadow: var(--rin
 /* Slack: what was sent under an ask answer, the send panel, the bot panel's inline forms */
 .slack-send:empty { display: none; }
 .slack-send { margin-top: 10px; }
+.slack-compose { margin-top: 10px; }
 .slack-send .sent-line { font-size: .92em; margin: 4px 0; overflow-wrap: anywhere; }
 .slack-panel textarea { min-height: 220px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9em; }
 .slack-panel select { width: 100%; }
