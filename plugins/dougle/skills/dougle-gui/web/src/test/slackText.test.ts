@@ -62,7 +62,6 @@ describe('send text helpers', () => {
 });
 
 describe('slackPasteText', () => {
-  const EM = '\u2003';
   it('keeps the line after a list item on its own line and keeps every blank line, at list boundaries', () => {
     expect(slackPasteText('- 첫 항목\n이어지는 문장\n\n- 둘째\n\n\n끝')).toBe('- 첫 항목\n\n이어지는 문장\n\n- 둘째\n\n\n끝');
   });
@@ -78,8 +77,11 @@ describe('slackPasteText', () => {
     expect(slackPasteText('• 위\n  • 아래')).toBe('- 위\n  - 아래');
   });
 
-  it('escapes numbered items so Slack neither renumbers nor joins them', () => {
-    expect(slackPasteText('1. 첫째\n3) 셋째\n  2. 안쪽\n2026. 연도 문장')).toBe(`1\\. 첫째\\\n3\\) 셋째\\\n${EM}2\\. 안쪽\\\n2026\\. 연도 문장`);
+  it('keeps ordered markers, sublists and continuation lines in Markdown', () => {
+    expect(slackPasteText('순서\n3) 셋째\n  - 하위\n4. 넷째\n   확인\n끝'))
+      .toBe('순서\n\n3. 셋째\n   - 하위\n4. 넷째  \n   확인\n\n끝');
+    expect(slackPasteText('1. 첫째\n2) 둘째\n  1. 안쪽\n2026. 연도 문장'))
+      .toBe('1. 첫째\n2. 둘째\n   1. 안쪽\n\n2026\\. 연도 문장');
   });
 
   it('keeps paragraph breaks without escaping bullet boundaries', () => {
@@ -93,7 +95,7 @@ describe('slackPasteText', () => {
       '안녕하세요, 확인한 내용을 안내드립니다.\\', '\\',
       '**MV20261215_00068** 지시서는 이미 **이동요청생성**(발송) 상태입니다. 그래서 이 건은 저희 쪽에서 처리해야 합니다.\\', '\\',
       '**삭제하면 달라지는 점**', '- 지시서가 삭제 상태로 바뀝니다.', '- 재고 할당도 함께 풀립니다.', '',
-      '**부탁드릴 점**\\', '1\\. 피킹 작업을 진행하지 말아 주세요.\\', '2\\. 이미 피킹을 시작했다면 알려 주세요.\\', '\\',
+      '**부탁드릴 점**', '1. 피킹 작업을 진행하지 말아 주세요.', '2. 이미 피킹을 시작했다면 알려 주세요.', '',
       '다시 안내드리겠습니다.\\', '\\', '**✦ dougle**'].join('\n'));
     // No blank line at the start or the end becomes a hard-break line.
     expect(slackPasteText('\n본문\n\n')).toBe('\n본문\n\n');
@@ -120,6 +122,78 @@ describe('slackPasteText', () => {
 });
 
 describe('slackPasteHtml', () => {
+  it('retains list types, starting numbers, skipped steps, and nested content', () => {
+    const text = '3) **셋째**\n  - 세부 사항\n    1. <안내>\n5. 다섯째\n  이어지는 줄\n- 별도 목록\n1. 처음';
+    expect(slackPasteHtml(text)).toBe('<div><ol start="3"><li><strong>셋째</strong><ul><li>세부 사항'
+      + '<ol><li>&lt;안내&gt;</li></ol></li></ul></li><li value="5">다섯째<br>이어지는 줄</li></ol>'
+      + '<ul><li>별도 목록</li></ul><ol><li>처음</li></ol></div>');
+    expect(slackPasteHtml('2026. 연도\n1.5 단위\n```\n1. 코드\n```')).not.toContain('<ol');
+  });
+
+  it('retains both states for Markdown and standalone tasks and leaves links alone', () => {
+    const tasks = '- [ ] 대기\n- [x] **완료**\n[X] 확인\n☐ 할 일\n✅ 마침';
+    expect(slackPasteText(tasks)).toBe('- [ ] 대기\n- [x] **완료**\n- [X] 확인\n- ☐ 할 일\n- ✅ 마침');
+    expect(slackPasteHtml(tasks)).toBe('<div><ul><li>☐ 대기</li><li>☑ <strong>완료</strong></li>'
+      + '<li>☑ 확인</li><li>☐ 할 일</li><li>✅ 마침</li></ul></div>');
+    expect(slackPasteHtml('[x](https://example.test)')).toContain('<a href=');
+  });
+
+  it('normalizes common bullets and returns from a child to its parent', () => {
+    for (const symbol of ['•', '◦', '▪️', '▫', '‣', '⁃', '●', '○', '■', '◆', '∙', '·', '–', '—', '▸']) {
+      expect(slackPasteText(symbol + ' 항목')).toBe('- 항목');
+      expect(slackPasteHtml(symbol + ' 항목')).toBe('<div><ul><li>항목</li></ul></div>');
+    }
+    const mixed = '1. 먼저\n  ▪ 하위\n    [x] 확인\n   상위 설명\n2) 다음';
+    expect(slackPasteText(mixed)).toBe('1. 먼저\n   - 하위\n     - [x] 확인  \n   상위 설명\n2. 다음');
+    expect(slackPasteHtml(mixed)).toBe('<div><ol><li>먼저<ul><li>하위<ul><li>☑ 확인</li></ul></li></ul>'
+      + '<br>상위 설명</li><li>다음</li></ol></div>');
+  });
+
+  it('accepts Markdown numbers up to nine digits but keeps dates and code literal', () => {
+    for (const n of ['0', '1000', '123456789']) {
+      expect(slackPasteText(n + ') 확인')).toBe(n + '. 확인');
+      expect(slackPasteHtml(n + '. 확인')).toBe('<div><ol start="' + n + '"><li>확인</li></ol></div>');
+    }
+    expect(slackPasteText('2026. 연도 문장')).toBe('2026\\. 연도 문장');
+    for (const text of ['1234567890. 식별자', '2026. 연도 문장', '2026. 12. 22.', '12. 22. 마감', '20261222. 마감',
+      '1.2.3 버전', '`1. 코드`', '> 1. 인용']) expect(slackPasteHtml(text)).not.toContain('<ol');
+    for (const fence of ['~~~', '````']) {
+      const code = fence + '\n1. 번호\n```\n[x] 선택\n◦ 항목\n' + fence;
+      expect(slackPasteText(code)).toBe(code);
+      expect(slackPasteHtml(code)).not.toContain('<li>');
+      expect(toStandardMarkdown(code)).toBe(code);
+    }
+  });
+
+  it('aligns unindented explanations between siblings for every marker and nesting depth', () => {
+    const markers = ['-', '*', '+', '•', '◦', '▪', '▫', '‣', '⁃', '●', '○', '■', '◆', '◇', '∙', '·', '–', '—',
+      '▶', '▸', '‧', '1.', '1)', '1000.', '123456789)', '[ ]', '[x]', '[X]', '□', '☐', '☑', '☒', '✓', '✔', '✅', '❎', '🔲'];
+    for (const marker of markers) {
+      for (const indent of ['', '  ']) {
+        for (const extra of ['', ' ', '  ']) {
+          const input = (indent ? '- 상위\n' : '') + indent + marker + ' 하나\n' + indent + extra + '설명\n' + indent + marker + ' 둘';
+          const plain = slackPasteText(input).split('\n');
+          const width = indent.length + (/^\d/.test(marker) ? marker.length + 1 : 2);
+          expect(plain[indent ? 2 : 1], input).toBe(' '.repeat(width) + '설명');
+          expect(plain[indent ? 1 : 0], input).toMatch(/하나  $/);
+          expect(slackPasteHtml(input), input).toContain('하나<br>설명</li><li');
+        }
+      }
+    }
+  });
+
+  it('never pulls a separate block or a final paragraph into an item', () => {
+    for (const boundary of ['', '## 제목', '*제목*', '**제목**', '**✦ dougle**', '*✦ dougle*', '✦ dougle',
+      '> 인용', '~~~\n1. 코드\n설명\n2. 코드\n~~~', '`코드`', '2026. 연도 문장', '---']) {
+      const text = '1. 앞\n' + boundary + '\n2. 뒤\n마지막 문단';
+      const html = slackPasteHtml(text);
+      expect(html, text).toContain('<li>앞</li></ol>');
+      expect(html, text).toContain('<li>뒤</li></ol>마지막 문단');
+      expect(slackPasteText(text), text).not.toContain('앞  \n');
+      expect(slackPasteText(text), text).toMatch(/2\. 뒤\n\n마지막 문단$/);
+    }
+  });
+
   it('keeps the login notices in two lists with a continuation and a separate signature', () => {
     const text = '**로그인 만료 기준**\n• 미사용\n• 센터 변경\n• 다른 기기\n\n**만료 후 화면 안내**\n- 기존 화면\n- 검수\n  다시 로그인 <안내>\n\n**✦ dougle**';
     expect(slackPasteText(text)).toBe('**로그인 만료 기준**\n- 미사용\n- 센터 변경\n- 다른 기기\n\n**만료 후 화면 안내**\n- 기존 화면\n- 검수  \n  다시 로그인 <안내>\n\n**✦ dougle**');
@@ -136,7 +210,7 @@ describe('slackPasteHtml', () => {
       '1. 다시 확인합니다.', '2. 지시서를 삭제합니다.', '', '## 부탁드릴 점', '- 그대로 두세요.', '  - 들여쓴 항목',
       '', '**✦ dougle**'].join('\n');
     expect(slackPasteHtml(answer)).toBe('<div>피킹 전이라면 <strong>MV20261215_00068</strong> 지시서는 삭제할 수 있습니다.<br>&nbsp;<br>'
-      + '<strong>진행 순서</strong><br>1. 다시 확인합니다.<br>2. 지시서를 삭제합니다.<br>&nbsp;<br>'
+      + '<strong>진행 순서</strong><br><ol><li>다시 확인합니다.</li><li>지시서를 삭제합니다.</li></ol>&nbsp;<br>'
       + `<strong>부탁드릴 점</strong><br><ul><li>그대로 두세요.<ul><li>들여쓴 항목</li></ul></li></ul>&nbsp;<br><strong>✦ dougle</strong></div>`);
   });
 

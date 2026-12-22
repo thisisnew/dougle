@@ -41,10 +41,11 @@ export function threadText(text: string): string {
 const SLACK_BOLD = /(^|[\s(])\*([^\s*](?:[^*\n]*[^\s*])?)\*(?=$|[\s).,!?:;])/g;
 export function toStandardMarkdown(text: string): string {
   if (text.includes('**')) return text;
-  let fenced = false;
+  let fence = '';
   return text.split('\n').map(line => {
-    if (/^\s*```/.test(line)) { fenced = !fenced; return line; }
-    if (fenced) return line;
+    if (fence) { if (closesFence(line, fence)) fence = ''; return line; }
+    fence = line.match(fenceStart)?.[1] ?? '';
+    if (fence) return line;
     const codes: string[] = [];
     let out = line.replace(/`[^`]*`/g, code => { codes.push(code); return `\u0000${codes.length - 1}\u0000`; });
     out = out.replace(/^(\s*)•\s*/, '$1- ');
@@ -53,33 +54,103 @@ export function toStandardMarkdown(text: string): string {
   }).join('\n');
 }
 
-const bullet = /^([ \t]*)[-*+•][ \t]+(.+)$/;
 const spaces = (indent: string) => indent.replace(/\t/g, '  ');
+
+// Markdown permits up to nine digits. Leave dates and year-like sentences as prose.
+function listItem(line: string) {
+  const match = line.match(/^([ \t]*)(?:[-*+•◦▪▫‣⁃●○■◆◇∙·–—▶▸‧]\uFE0F?|(\d{1,9})[.)])[ \t]+(.+)$/);
+  if (match) {
+    if (/^(?:(?:19|20)\d{2}(?:(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01]))?\.\s|\d{1,2}\.\s+\d{1,2}\.(?:\s|$))/.test(line.trimStart())) return null;
+    return { depth: spaces(match[1]).length, number: match[2], body: match[3] };
+  }
+  const task = line.match(/^([ \t]*)((?:\[[ xX]\]|[□☐☑☒✓✔✅❎🔲]\uFE0F?)[ \t]+.+)$/u);
+  return task ? { depth: spaces(task[1]).length, number: undefined, body: task[2] } : null;
+}
+
+// Use text glyphs rather than form controls, which paste targets can remove.
+function itemHtml(body: string) {
+  return inline(body.replace(/^\[([ xX])\](?=\s)/, (_, mark) => mark === ' ' ? '☐' : '☑'));
+}
+
+const fenceStart = /^\s*(`{3,}|~{3,})/;
+function closesFence(line: string, fence: string) {
+  const marker = line.trim();
+  return marker.length >= fence.length && marker === fence[0].repeat(marker.length);
+}
+
+// Infer missing indentation only between sibling items. A final paragraph has no
+// following sibling, so it stays outside the list unless explicitly indented.
+function listBoundary(line: string) {
+  const text = line.trim();
+  return !text || fenceStart.test(text) || signatureLine(text)
+    || /^(?:>|#{1,6}\s|\d+[.)]\s|\||[-*_]{3,}$)/.test(text)
+    || /^(\*{1,2}|__|`).+\1$/.test(text);
+}
+
+function messageLines(text: string) {
+  const lines = text.split('\n');
+  let previous: { index: number; depth: number; ordered: boolean } | undefined;
+  for (let i = 0; i < lines.length; i++) {
+    const item = listItem(lines[i]);
+    if (!item) {
+      if (listBoundary(lines[i])) previous = undefined;
+      const fence = lines[i].match(fenceStart)?.[1];
+      if (fence) while (++i < lines.length && !closesFence(lines[i], fence)) { /* keep code verbatim */ }
+      continue;
+    }
+    const { depth, number } = item;
+    const ordered = number !== undefined;
+    if (previous?.depth === depth && previous.ordered === ordered) {
+      for (let j = previous.index + 1; j < i; j++) {
+        if (spaces(lines[j].match(/^[ \t]*/)![0]).length < depth + 2) {
+          lines[j] = ' '.repeat(depth + 2) + lines[j].trimStart();
+        }
+      }
+    }
+    previous = { index: i, depth, ordered };
+  }
+  return lines;
+}
 
 // Markdown readers need real list markers and unescaped line breaks at list boundaries.
 // Keep hard breaks between ordinary lines so paragraphs retain their spacing.
 export function slackPasteText(text: string): string {
-  let fenced = false;
-  const indent = (s: string) => '\u2003'.repeat(Math.floor(s.replace(/\t/g, '  ').length / 2));
+  let fence = '';
   const code: boolean[] = [];
   const items = new Set<number>();
-  const lines = text.split('\n').map((line, i) => {
-    if (/^\s*```/.test(line)) { fenced = !fenced; code.push(true); return line; }
-    code.push(fenced);
-    if (fenced) return line;
+  // Markdown children must start at least as far in as the parent's content.
+  const levels: { depth: number; content: number }[] = [];
+  const lines = messageLines(text).map((line, i) => {
+    if (fence) {
+      code.push(true);
+      if (closesFence(line, fence)) fence = '';
+      return line;
+    }
+    fence = line.match(fenceStart)?.[1] ?? '';
+    code.push(!!fence);
+    if (fence) return line;
     let m = line.match(/^#{1,6}\s+(.*?)\s*#*\s*$/);
     if (m) return m[1] ? `**${m[1].replace(/^\*\*|\*\*$/g, '')}**` : line;
-    m = line.match(bullet);
-    if (m) {
+    if (!items.has(i - 1)) levels.length = 0;
+    const item = listItem(line);
+    if (item) {
       items.add(i);
-      return `${spaces(m[1])}- ${m[2]}`;
+      const { depth, number, body } = item;
+      while (levels.length && levels[levels.length - 1].depth >= depth) levels.pop();
+      const offset = Math.max(depth, levels[levels.length - 1]?.content ?? 0);
+      const marker = number ? number + '.' : '-';
+      levels.push({ depth, content: offset + marker.length + 1 });
+      return ' '.repeat(offset) + marker + ' ' + body;
     }
-    if (items.has(i - 1) && /^(?:  |\t)/.test(line) && line.trim() && !/^\s*(?:>|\d+[.)]\s)/.test(line)) {
+    const depth = spaces(line.match(/^[ \t]*/)![0]).length;
+    while (levels.length && depth < levels[levels.length - 1].depth + 2) levels.pop();
+    const parent = levels[levels.length - 1];
+    if (parent && !listBoundary(line)) {
       items.add(i);
-      return line.replace(/^[ \t]+/, spaces);
+      return ' '.repeat(Math.max(depth, parent.content)) + line.trimStart();
     }
-    m = line.match(/^(\s*)(\d+)([.)])\s+(.*)$/);
-    if (m) return `${indent(m[1])}${m[2]}\\${m[3]} ${m[4]}`;
+    m = line.match(/^(\s*)(\d{1,9})([.)])\s+(.*)$/);
+    if (m) return m[1] + m[2] + '\\' + m[3] + ' ' + m[4];
     return line;
   });
   const blank = (i: number) => !code[i] && !lines[i].trim();
@@ -95,11 +166,13 @@ export function slackPasteText(text: string): string {
   return filled.map((line, i) => {
     const next = filled[i + 1];
     if (items.has(i + 1)) {
-      if (items.has(i) && !bullet.test(next)) return line.trimEnd() + '  ';
+      if (items.has(i) && !listItem(next)) return line.trimEnd() + '  ';
+      // A list starting above one cannot interrupt a Markdown paragraph.
+      if (!items.has(i) && line.trim() && !code[i] && !quote(i) && /^\s*(?!1\.)\d+\./.test(next)) return line + '\n';
       return line;
     }
     if (items.has(i) && next?.trim() && !code[i + 1] && !quote(i + 1)) return line + '\n';
-    if (code[i] || next === undefined || !line.trim() || !next.trim() || /^\s*```/.test(next) || /\\$/.test(line)
+    if (code[i] || next === undefined || !line.trim() || !next.trim() || code[i + 1] || /\\$/.test(line)
       || (/^\s*>/.test(next) && !/^\s*>/.test(line))) {
       return line;
     }
@@ -107,57 +180,62 @@ export function slackPasteText(text: string): string {
   }).join('\n');
 }
 
-// Rich-text clipboard readers need a nested list. A continuation stays in its current item.
+// Preview and rich-text copy share the same nested lists and explicit numbering.
 function clipboardList(lines: string[], start: number) {
-  const levels: number[] = [];
+  const levels: { depth: number; tag: string; next: number }[] = [];
   let html = '';
+  const close = () => { html += '</li></' + levels.pop()!.tag + '>'; };
   let i = start;
   for (; i < lines.length; i++) {
-    const match = lines[i].match(bullet);
-    const depth = spaces(lines[i].match(/^[ \t]*/)![0]).length;
+    const match = listItem(lines[i]);
+    const depth = match?.depth ?? spaces(lines[i].match(/^[ \t]*/)![0]).length;
     if (!match) {
-      if (!lines[i].trim() || depth < levels[levels.length - 1] + 2 || /^\s*(?:```|>|\d+[.)]\s)/.test(lines[i])) break;
+      if (depth < levels[0].depth + 2 || listBoundary(lines[i])) break;
+      while (depth < levels[levels.length - 1].depth + 2) close();
       html += '<br>' + inline(lines[i].trimStart());
       continue;
     }
-    while (levels.length && depth < levels[levels.length - 1]) {
-      html += '</li></ul>';
-      levels.pop();
+    const tag = match.number ? 'ol' : 'ul';
+    const number = Number(match.number ?? 1);
+    while (levels.length && depth < levels[levels.length - 1].depth) close();
+    const current = levels[levels.length - 1];
+    if (current?.depth === depth && current.tag === tag) {
+      const value = tag === 'ol' && current.next !== number ? ' value="' + number + '"' : '';
+      html += '</li><li' + value + '>';
+      current.next = number + 1;
+    } else {
+      if (current?.depth === depth) close();
+      const first = number === 1 ? '' : ' start="' + number + '"';
+      html += '<' + tag + first + '><li>';
+      levels.push({ depth, tag, next: number + 1 });
     }
-    if (!levels.length || depth > levels[levels.length - 1]) {
-      html += '<ul><li>';
-      levels.push(depth);
-    } else html += '</li><li>';
-    html += inline(match[2]);
+    html += itemHtml(match.body);
   }
-  return { html: html + '</li></ul>'.repeat(levels.length), next: i };
+  while (levels.length) close();
+  return { html, next: i };
 }
 
-// The preview keeps its compact lines. Nonbreaking spaces preserve blank lines on mobile.
-export function slackPasteHtml(text: string, mode: 'clipboard' | 'preview' = 'clipboard'): string {
-  const indent = (s: string) => '\u2003'.repeat(Math.floor(s.replace(/\t/g, '  ').length / 2));
-  const lines = text.split('\n');
+// Nonbreaking spaces preserve blank lines on mobile.
+export function slackPasteHtml(text: string): string {
+  const lines = messageLines(text);
   const parts: { html: string; block?: boolean }[] = [];
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    if (/^\s*```/.test(line)) {
+    const fence = line.match(fenceStart)?.[1];
+    if (fence) {
       const body: string[] = [];
-      while (++i < lines.length && !/^\s*```/.test(lines[i])) body.push(lines[i]);
+      while (++i < lines.length && !closesFence(lines[i], fence)) body.push(lines[i]);
       parts.push({ html: `<pre><code>${esc(body.join('\n'))}</code></pre>`, block: true });
       continue;
     }
     let m = line.match(/^#{1,6}\s+(.*?)\s*#*\s*$/);
     if (m && m[1]) { parts.push({ html: `<strong>${inline(m[1].replace(/^\*\*|\*\*$/g, ''))}</strong>` }); continue; }
-    m = line.match(bullet);
-    if (m && mode === 'clipboard') {
+    if (listItem(line)) {
       const list = clipboardList(lines, i);
       parts.push({ html: list.html, block: true });
       i = list.next - 1;
       continue;
     }
-    if (m) { parts.push({ html: `${indent(m[1])}• ${inline(m[2])}` }); continue; }
-    m = line.match(/^(\s*)(\d+[.)])\s+(.*)$/);
-    if (m) { parts.push({ html: `${indent(m[1])}${m[2]} ${inline(m[3])}` }); continue; }
     m = line.match(/^\s*>\s?(.*)$/);
     if (m) { parts.push({ html: `<blockquote>${inline(m[1])}</blockquote>`, block: true }); continue; }
     parts.push({ html: line.trim() ? inline(line) : '&nbsp;' });

@@ -276,7 +276,7 @@ export function SendPanel({ runId, sends, answerText, onClose, onFail, snapshot 
         {previewThread ? <p className="hint" style={{ margin: '0 0 8px' }}>스레드 답글에는 첫 줄의 원문 링크를 빼고 보냅니다.</p> : null}
         <div className="slack-msg"><div className="slack-avatar" aria-hidden="true">나</div><div className="slack-body">
           <div className="slack-head"><b>내 계정</b> <span className="hint">지금</span></div>
-          <div className="slack-text">{previewBody ? <div className="slack-lines" dangerouslySetInnerHTML={{ __html: slackPasteHtml(previewBody, 'preview') }} /> : <p className="hint">{composing ? <><RunningIcon /> {COMPOSING}</> : '보낼 내용이 없습니다.'}</p>}</div>
+          <div className="slack-text">{previewBody ? <div className="slack-lines" dangerouslySetInnerHTML={{ __html: slackPasteHtml(previewBody) }} /> : <p className="hint">{composing ? <><RunningIcon /> {COMPOSING}</> : '보낼 내용이 없습니다.'}</p>}</div>
           </div></div>
       </div>
       {previewBody && !valid ? <div className="notice warn" role="alert">
