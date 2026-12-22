@@ -53,32 +53,31 @@ export function toStandardMarkdown(text: string): string {
   }).join('\n');
 }
 
-// The plain text the copy button puts on the clipboard. Slack's message box ignores the copied HTML and reads pasted
-// plain text as Markdown again. Each line is therefore written in a form Slack keeps as its own line, the way Slack
-// shows a message: a heading as a bold line, a "-"/"*"/"+"/"•" item as "• " (an em space for every two spaces of
-// indent, since Slack drops leading spaces), and "1." as "1\." so it is not renumbered. Blank lines, tables, links
-// and code blocks stay as they are.
-// Some Slack message boxes (reported with the desktop app) read the paste as strict Markdown, where a line break inside
-// a paragraph is only a space and "•" is no list marker ("**제목**" and the "• …" lines under it became one line, 0.8.81),
-// and paragraphs are put on consecutive lines without a gap (the blank lines between paragraphs disappeared, 0.8.82).
-// So the whole message is kept as one Markdown paragraph: a blank line between two text lines becomes a line holding
-// only a hard break ("\"), and every line that another text line follows ends with one. Slack's web and desktop boxes
-// read both as line breaks and show no backslash. Code blocks, quotations and the lines around them are left as they
-// are (Markdown would show the backslash there or pull the next line into the quotation): the line before a code
-// fence or before a quotation starts, a closing fence, a blank line next to a fence or a quotation, and lines that
-// already end with a backslash.
+const bullet = /^([ \t]*)[-*+•][ \t]+(.+)$/;
+const spaces = (indent: string) => indent.replace(/\t/g, '  ');
+
+// Markdown readers need real list markers and unescaped line breaks at list boundaries.
+// Keep hard breaks between ordinary lines so paragraphs retain their spacing.
 export function slackPasteText(text: string): string {
   let fenced = false;
   const indent = (s: string) => '\u2003'.repeat(Math.floor(s.replace(/\t/g, '  ').length / 2));
   const code: boolean[] = [];
-  const lines = text.split('\n').map(line => {
+  const items = new Set<number>();
+  const lines = text.split('\n').map((line, i) => {
     if (/^\s*```/.test(line)) { fenced = !fenced; code.push(true); return line; }
     code.push(fenced);
     if (fenced) return line;
     let m = line.match(/^#{1,6}\s+(.*?)\s*#*\s*$/);
     if (m) return m[1] ? `**${m[1].replace(/^\*\*|\*\*$/g, '')}**` : line;
-    m = line.match(/^(\s*)[-*+•]\s+(.*)$/);
-    if (m) return `${indent(m[1])}• ${m[2]}`;
+    m = line.match(bullet);
+    if (m) {
+      items.add(i);
+      return `${spaces(m[1])}- ${m[2]}`;
+    }
+    if (items.has(i - 1) && /^(?:  |\t)/.test(line) && line.trim() && !/^\s*(?:>|\d+[.)]\s)/.test(line)) {
+      items.add(i);
+      return line.replace(/^[ \t]+/, spaces);
+    }
     m = line.match(/^(\s*)(\d+)([.)])\s+(.*)$/);
     if (m) return `${indent(m[1])}${m[2]}\\${m[3]} ${m[4]}`;
     return line;
@@ -90,11 +89,16 @@ export function slackPasteText(text: string): string {
     if (!blank(i)) return line;
     let a = i - 1; while (a >= 0 && blank(a)) a--;
     let b = i + 1; while (b < lines.length && blank(b)) b++;
-    if (a < 0 || b >= lines.length || code[a] || code[b] || quote(a) || quote(b)) return line;
+    if (a < 0 || b >= lines.length || items.has(a) || items.has(b) || code[a] || code[b] || quote(a) || quote(b)) return line;
     return '\\';
   });
   return filled.map((line, i) => {
     const next = filled[i + 1];
+    if (items.has(i + 1)) {
+      if (items.has(i) && !bullet.test(next)) return line.trimEnd() + '  ';
+      return line;
+    }
+    if (items.has(i) && next?.trim() && !code[i + 1] && !quote(i + 1)) return line + '\n';
     if (code[i] || next === undefined || !line.trim() || !next.trim() || /^\s*```/.test(next) || /\\$/.test(line)
       || (/^\s*>/.test(next) && !/^\s*>/.test(line))) {
       return line;
@@ -103,18 +107,34 @@ export function slackPasteText(text: string): string {
   }).join('\n');
 }
 
-// The HTML the copy button puts next to slackPasteText. Slack's web and desktop boxes ignore it, but a phone's Slack app
-// (and other rich-text boxes) paste the HTML: there the answer's <p> paragraphs became lines with no gap, so the blank
-// lines between paragraphs disappeared (reported from a phone on 0.8.83). So the HTML has the same lines as Slack's
-// message, in one <div>: each line ends with <br> and a blank line is an empty line, a heading is a bold line, items are
-// "• " (an em space per two spaces of indent) and "1." lines, and bold, links and code spans stay. A code block is
-// <pre> and a quotation <blockquote>; both are blocks, so no <br> follows them. One <p> per line was not used: Chromium
-// editors then add a blank line between every two lines.
-// A blank line holds one no-break space ("&nbsp;"): the iPhone clipboard held "<br><br>" correctly (0.8.84 paste check,
-// iOS 18 Safari) and Apple's importer keeps it as an empty line, yet the Slack iOS app dropped every empty line. A line
-// with a no-break space is not empty, and still looks blank. <div><br></div> per blank line was not used: it gives the
-// same empty line in Apple's importer, and Chromium editors make it two.
-export function slackPasteHtml(text: string): string {
+// Rich-text clipboard readers need a nested list. A continuation stays in its current item.
+function clipboardList(lines: string[], start: number) {
+  const levels: number[] = [];
+  let html = '';
+  let i = start;
+  for (; i < lines.length; i++) {
+    const match = lines[i].match(bullet);
+    const depth = spaces(lines[i].match(/^[ \t]*/)![0]).length;
+    if (!match) {
+      if (!lines[i].trim() || depth < levels[levels.length - 1] + 2 || /^\s*(?:```|>|\d+[.)]\s)/.test(lines[i])) break;
+      html += '<br>' + inline(lines[i].trimStart());
+      continue;
+    }
+    while (levels.length && depth < levels[levels.length - 1]) {
+      html += '</li></ul>';
+      levels.pop();
+    }
+    if (!levels.length || depth > levels[levels.length - 1]) {
+      html += '<ul><li>';
+      levels.push(depth);
+    } else html += '</li><li>';
+    html += inline(match[2]);
+  }
+  return { html: html + '</li></ul>'.repeat(levels.length), next: i };
+}
+
+// The preview keeps its compact lines. Nonbreaking spaces preserve blank lines on mobile.
+export function slackPasteHtml(text: string, mode: 'clipboard' | 'preview' = 'clipboard'): string {
   const indent = (s: string) => '\u2003'.repeat(Math.floor(s.replace(/\t/g, '  ').length / 2));
   const lines = text.split('\n');
   const parts: { html: string; block?: boolean }[] = [];
@@ -128,7 +148,13 @@ export function slackPasteHtml(text: string): string {
     }
     let m = line.match(/^#{1,6}\s+(.*?)\s*#*\s*$/);
     if (m && m[1]) { parts.push({ html: `<strong>${inline(m[1].replace(/^\*\*|\*\*$/g, ''))}</strong>` }); continue; }
-    m = line.match(/^(\s*)[-*+•]\s+(.*)$/);
+    m = line.match(bullet);
+    if (m && mode === 'clipboard') {
+      const list = clipboardList(lines, i);
+      parts.push({ html: list.html, block: true });
+      i = list.next - 1;
+      continue;
+    }
     if (m) { parts.push({ html: `${indent(m[1])}• ${inline(m[2])}` }); continue; }
     m = line.match(/^(\s*)(\d+[.)])\s+(.*)$/);
     if (m) { parts.push({ html: `${indent(m[1])}${m[2]} ${inline(m[3])}` }); continue; }

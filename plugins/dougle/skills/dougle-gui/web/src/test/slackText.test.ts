@@ -63,8 +63,8 @@ describe('send text helpers', () => {
 
 describe('slackPasteText', () => {
   const EM = '\u2003';
-  it('keeps the line after a list item on its own line and keeps every blank line, as a hard-break line', () => {
-    expect(slackPasteText('- 첫 항목\n이어지는 문장\n\n- 둘째\n\n\n끝')).toBe('• 첫 항목\\\n이어지는 문장\\\n\\\n• 둘째\\\n\\\n\\\n끝');
+  it('keeps the line after a list item on its own line and keeps every blank line, at list boundaries', () => {
+    expect(slackPasteText('- 첫 항목\n이어지는 문장\n\n- 둘째\n\n\n끝')).toBe('- 첫 항목\n\n이어지는 문장\n\n- 둘째\n\n\n끝');
   });
 
   it('writes headings as bold lines, without doubling bold the heading already had', () => {
@@ -72,20 +72,17 @@ describe('slackPasteText', () => {
     expect(slackPasteText('#태그 아님')).toBe('#태그 아님');
   });
 
-  it('turns -, * and + items into bullets with an em space for every two spaces of indent', () => {
-    expect(slackPasteText('* 하나\n  + 둘\n    - 셋\n\t- 탭')).toBe(`• 하나\\\n${EM}• 둘\\\n${EM}${EM}• 셋\\\n${EM}• 탭`);
+  it('normalizes bullet markers and preserves nested Markdown indentation', () => {
+    expect(slackPasteText('* 하나\n  + 둘\n    - 셋\n\t- 탭')).toBe('- 하나\n  - 둘\n    - 셋\n  - 탭');
     // Text that already has Slack bullets keeps their depth too.
-    expect(slackPasteText('• 위\n  • 아래')).toBe(`• 위\\\n${EM}• 아래`);
+    expect(slackPasteText('• 위\n  • 아래')).toBe('- 위\n  - 아래');
   });
 
   it('escapes numbered items so Slack neither renumbers nor joins them', () => {
     expect(slackPasteText('1. 첫째\n3) 셋째\n  2. 안쪽\n2026. 연도 문장')).toBe(`1\\. 첫째\\\n3\\) 셋째\\\n${EM}2\\. 안쪽\\\n2026\\. 연도 문장`);
   });
 
-  // The answer of the 0.8.81 and 0.8.82 reports: a bold title with its list right under it, a numbered list, paragraphs.
-  // A strict Markdown reading joined the title and its "•" lines into one line (0.8.81) and dropped the blank lines
-  // between paragraphs (0.8.82); the whole answer is now one paragraph of hard-break lines, blank lines included.
-  it('ends every line that another text line follows with a hard break and keeps blank lines as hard-break lines', () => {
+  it('keeps paragraph breaks without escaping bullet boundaries', () => {
     const answer = [
       '안녕하세요, 확인한 내용을 안내드립니다.', '',
       '**MV20261215_00068** 지시서는 이미 **이동요청생성**(발송) 상태입니다. 그래서 이 건은 저희 쪽에서 처리해야 합니다.', '',
@@ -95,7 +92,7 @@ describe('slackPasteText', () => {
     expect(slackPasteText(answer)).toBe([
       '안녕하세요, 확인한 내용을 안내드립니다.\\', '\\',
       '**MV20261215_00068** 지시서는 이미 **이동요청생성**(발송) 상태입니다. 그래서 이 건은 저희 쪽에서 처리해야 합니다.\\', '\\',
-      '**삭제하면 달라지는 점**\\', '• 지시서가 삭제 상태로 바뀝니다.\\', '• 재고 할당도 함께 풀립니다.\\', '\\',
+      '**삭제하면 달라지는 점**', '- 지시서가 삭제 상태로 바뀝니다.', '- 재고 할당도 함께 풀립니다.', '',
       '**부탁드릴 점**\\', '1\\. 피킹 작업을 진행하지 말아 주세요.\\', '2\\. 이미 피킹을 시작했다면 알려 주세요.\\', '\\',
       '다시 안내드리겠습니다.\\', '\\', '**✦ dougle**'].join('\n'));
     // No blank line at the start or the end becomes a hard-break line.
@@ -118,12 +115,20 @@ describe('slackPasteText', () => {
     expect(slackPasteText('| 항목 | 값 |\n| --- | --- |\n| a | 1 |')).toBe('| 항목 | 값 |\\\n| --- | --- |\\\n| a | 1 |');
     const prose = '[문서](https://example.test/a?b=1&c=<d>) 와 **굵게** `- 코드`';
     expect(slackPasteText(prose)).toBe(prose);
-    expect(slackPasteText('- [링크](https://example.test) 항목')).toBe('• [링크](https://example.test) 항목');
+    expect(slackPasteText('- [링크](https://example.test) 항목')).toBe('- [링크](https://example.test) 항목');
   });
 });
 
 describe('slackPasteHtml', () => {
-  const EM = '\u2003';
+  it('keeps the login notices in two lists with a continuation and a separate signature', () => {
+    const text = '**로그인 만료 기준**\n• 미사용\n• 센터 변경\n• 다른 기기\n\n**만료 후 화면 안내**\n- 기존 화면\n- 검수\n  다시 로그인 <안내>\n\n**✦ dougle**';
+    expect(slackPasteText(text)).toBe('**로그인 만료 기준**\n- 미사용\n- 센터 변경\n- 다른 기기\n\n**만료 후 화면 안내**\n- 기존 화면\n- 검수  \n  다시 로그인 <안내>\n\n**✦ dougle**');
+    const root = document.createElement('div');
+    root.innerHTML = slackPasteHtml(text);
+    expect([...root.querySelectorAll('ul')].map(list => list.children.length)).toEqual([3, 2]);
+    expect(root.querySelector('ul:last-of-type li:last-child')?.innerHTML).toBe('검수<br>다시 로그인 &lt;안내&gt;');
+    expect(root.querySelector('div > strong:last-child')?.textContent).toBe('✦ dougle');
+  });
   // The phone report on 0.8.83: rich-text boxes turned the answer's <p> paragraphs into lines with no gap. The copy's
   // HTML now has the message lines in one <div>, with a blank line as an empty line between two <br>.
   it('writes the answer as the message lines, keeping blank lines as empty lines', () => {
@@ -132,7 +137,7 @@ describe('slackPasteHtml', () => {
       '', '**✦ dougle**'].join('\n');
     expect(slackPasteHtml(answer)).toBe('<div>피킹 전이라면 <strong>MV20261215_00068</strong> 지시서는 삭제할 수 있습니다.<br>&nbsp;<br>'
       + '<strong>진행 순서</strong><br>1. 다시 확인합니다.<br>2. 지시서를 삭제합니다.<br>&nbsp;<br>'
-      + `<strong>부탁드릴 점</strong><br>• 그대로 두세요.<br>${EM}• 들여쓴 항목<br>&nbsp;<br><strong>✦ dougle</strong></div>`);
+      + `<strong>부탁드릴 점</strong><br><ul><li>그대로 두세요.<ul><li>들여쓴 항목</li></ul></li></ul>&nbsp;<br><strong>✦ dougle</strong></div>`);
   });
 
   it('keeps code blocks and quotations as blocks with no line break after them, and escapes the text', () => {

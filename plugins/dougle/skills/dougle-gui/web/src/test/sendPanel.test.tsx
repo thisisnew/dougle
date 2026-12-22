@@ -193,8 +193,8 @@ describe('Slack send panel copy', () => {
     fireEvent.change(q('textarea[name=text]'), { target: { value: '## 제목\n- 항목\n다음 줄\n\n1. 번호\n\n**✦ dougle**' } });
     await act(async () => { fireEvent.click(q('[data-copy]')); });
     expect(items).toHaveLength(1);
-    expect(await read(items[0]['text/plain'])).toBe('**제목**\\\n• 항목\\\n다음 줄\\\n\\\n1\\. 번호\\\n\\\n**✦ dougle**');
-    expect(await read(items[0]['text/html'])).toBe('<meta charset="utf-8"><div><strong>제목</strong><br>• 항목<br>다음 줄<br>&nbsp;<br>1. 번호<br>&nbsp;<br><strong>✦ dougle</strong></div>');
+    expect(await read(items[0]['text/plain'])).toBe('**제목**\n- 항목\n\n다음 줄\\\n\\\n1\\. 번호\\\n\\\n**✦ dougle**');
+    expect(await read(items[0]['text/html'])).toBe('<meta charset="utf-8"><div><strong>제목</strong><br><ul><li>항목</li></ul>다음 줄<br>&nbsp;<br>1. 번호<br>&nbsp;<br><strong>✦ dougle</strong></div>');
   });
 });
 

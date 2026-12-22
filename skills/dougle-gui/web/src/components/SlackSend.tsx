@@ -201,9 +201,6 @@ export function SendPanel({ runId, sends, answerText, onClose, onFail, snapshot 
     redraw();
   };
 
-  // Slack's web and desktop boxes read only the plain text and parse it as Markdown, so the plain copy is written line
-  // by line the way the message looks, with a hard break after each line (slackPasteText). A phone's Slack app
-  // and other rich-text boxes paste the HTML, which holds the same lines with <br> (slackPasteHtml).
   const copy = async () => {
     const body = m.text.trim();
     const plain = slackPasteText(body);
@@ -221,7 +218,7 @@ export function SendPanel({ runId, sends, answerText, onClose, onFail, snapshot 
   // including a switch of what to send while the preview is open.
   // Slack shows the message line by line, a blank line as an empty line. The preview once drew it as Markdown
   // paragraphs, whose blank lines were only a 4px paragraph margin, so it looked as if they were gone (0.8.84). It now
-  // draws the same lines as the copied HTML (slackPasteHtml): one line per line, a blank line a full empty line.
+  // keeps the compact message layout: one line per line, a blank line a full empty line.
   const showView = (view: string) => { m.view = view; redraw(); };
   const composing = m.count === 'running';
   const previewThread = reply !== undefined && reply !== previewBody;
@@ -279,7 +276,7 @@ export function SendPanel({ runId, sends, answerText, onClose, onFail, snapshot 
         {previewThread ? <p className="hint" style={{ margin: '0 0 8px' }}>스레드 답글에는 첫 줄의 원문 링크를 빼고 보냅니다.</p> : null}
         <div className="slack-msg"><div className="slack-avatar" aria-hidden="true">나</div><div className="slack-body">
           <div className="slack-head"><b>내 계정</b> <span className="hint">지금</span></div>
-          <div className="slack-text">{previewBody ? <div className="slack-lines" dangerouslySetInnerHTML={{ __html: slackPasteHtml(previewBody) }} /> : <p className="hint">{composing ? <><RunningIcon /> {COMPOSING}</> : '보낼 내용이 없습니다.'}</p>}</div>
+          <div className="slack-text">{previewBody ? <div className="slack-lines" dangerouslySetInnerHTML={{ __html: slackPasteHtml(previewBody, 'preview') }} /> : <p className="hint">{composing ? <><RunningIcon /> {COMPOSING}</> : '보낼 내용이 없습니다.'}</p>}</div>
           </div></div>
       </div>
       {previewBody && !valid ? <div className="notice warn" role="alert">
