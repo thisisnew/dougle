@@ -864,7 +864,8 @@ def test_manual_receipt_write_failure_blocks_retry_after_restart(qna_app, monkey
     assert record["kind"] == "slack_send_uncertain" and record["error"] == "delivery_result_unavailable"
     assert record["permalink"] == json.loads(run.result)["t1"]
     assert request(app, "POST", url, body=data)[:2] == (409, {"error": "delivery_uncertain"})
-    app.runner = Runner(workdir=app.runner.workdir, store=store, agent_name="codex")
+    app.runner = Runner(workdir=app.runner.workdir, store=store, agent_name="codex",
+                        codex_bin=app.runner.adapters["codex"].binary)
     error = "delivery_uncertain" if failed_write == "parent" else "already_sent"
     assert request(app, "POST", url, body=data)[:2] == (409, {"error": error})
     assert len(log.read_text().splitlines()) == 1 and not self_log.exists()
