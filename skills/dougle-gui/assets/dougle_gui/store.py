@@ -6,8 +6,8 @@ only parses the plain Markdown records so they can be browsed and searched.
 
 from __future__ import annotations
 
+import hashlib
 import json
-import os
 import re
 import subprocess
 from dataclasses import dataclass, field
@@ -189,9 +189,13 @@ def _mentions(text: str, stems: set[str]) -> set[str]:
 
 def _from_package(origin: str, binding: dict) -> bool:
     """Whether an Imported-From value names the binding's repository and package path."""
-    repository = "/".join(binding["repository"].split("/")[-2:]).lower()
+    fields = origin.split()
+    repository = binding["repository"].lower().removeprefix("github.com/")
     package = binding["package"].strip("/")
-    return bool(repository) and repository in origin.lower() and (not package or package in origin)
+    if not fields or not repository or not package:
+        return False
+    repo = fields[0].split("@", 1)[0].lower().removeprefix("github.com/")
+    return repo == repository and any(item == package or item.startswith(package + "/") for item in fields[1:])
 
 
 class Store:
@@ -354,18 +358,6 @@ class Store:
                 continue
         return [o for o in origins if o]
 
-    def recoveries(self, ref: str | None = None):
-        if ref is not None and (not isinstance(ref, str) or not re.fullmatch(r"[a-f0-9]{64}", ref)):
-            raise StoreError("recovery_stale")
-        helper = Path(__file__).resolve().parents[3] / "dougle-remove/assets/recovery.pl"
-        args = ["verify", ref] if ref is not None else ["list"]
-        try:
-            result = subprocess.run(["/usr/bin/perl", str(helper), *args], check=True, capture_output=True,
-                                    env={"PATH": os.defpath, "DOUGLE_RECOVERY_STORE": str(self.root)}, timeout=60)
-            return json.loads(result.stdout)
-        except (ValueError, OSError, subprocess.SubprocessError) as exc:
-            raise StoreError("recovery_stale" if ref else "recovery_unavailable") from exc
-
     def bindings(self) -> list[dict]:
         sharing = self.root / "sharing"
         result = []
@@ -517,9 +509,22 @@ class Store:
         keys = {f"{collection}~{stem}" if collection else stem
                 for collection, ids in removed.items() for stem in ids}
         try:
-            affected = sum(1 for row in self.question_history() if keys.intersection(row["sources"]))
+            question_refs = sorted(row["ref"] for row in self.question_history() if keys.intersection(row["sources"]))
+            affected = len(question_refs)
         except StoreError:
-            affected = None
+            question_refs = affected = None
+        # Recheck the preview on confirmation, including changes that leave counts unchanged.
+        digest = hashlib.sha256()
+        def include(value):
+            digest.update(json.dumps(value, sort_keys=True).encode() + b"\n")
+
+        include([sources, packages, picked_packages, question_refs])
+        units = 0
+        for key in sorted(keys):
+            include([key, self._read(self._resolve("source", key)[1])])
+            for unit in self.material_units(key):
+                include([unit["id"], self.material_text(key, unit["id"])])
+                units += 1
         result_topics = []
         totals = {"claims": 0, "claims_only": 0, "claims_shared": 0, "topics_emptied": 0}
         for topic in self.topics():
@@ -542,6 +547,7 @@ class Store:
                     only += 1
             if not only and not shared and not (from_package and not topic.claims):
                 continue
+            include([topic.key, topic.text])
             emptied = shared == 0 and only == len(topic.claims)
             totals["claims"] += only + shared
             totals["claims_only"] += only
@@ -554,7 +560,8 @@ class Store:
             "packages": [{"id": b["id"], "repository": b["repository"], "project": b["project"],
                           "package": b["package"]} for b in picked_packages],
             "imported_sources": imported_sources,
-            "material_units": sum(len(self.material_units(key)) for key in keys),
+            "material_units": units,
+            "revision": digest.hexdigest(),
             "affected_questions": affected,
             "topics": len(result_topics),
             **totals,

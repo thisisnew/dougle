@@ -142,8 +142,11 @@ def test_removal_preview_and_start(server):
     assert request(app, "GET", "/api/removal")[1] == {"error": "empty_selection"}
     assert request(app, "GET", "/api/removal?sources=S999")[:2] == (400, {"error": "unknown_source"})
     assert request(app, "GET", "/api/removal?sources=..%2Fx")[1] == {"error": "invalid_selection"}
-    status, run, _ = request(app, "POST", "/api/removal",
-                             body={"sources": ["S001"], "packages": ["example"]})
+    selection = {"sources": ["S001"], "packages": ["example"]}
+    for key in (None, preview["revision"]):
+        assert request(app, "POST", "/api/removal", body=dict(selection, revision=key))[0] == 409
+    revision = request(app, "GET", "/api/removal?sources=S001&packages=example")[1]["revision"]
+    status, run, _ = request(app, "POST", "/api/removal", body=dict(selection, revision=revision))
     assert status == 201 and run["kind"] == "remove" and run["title"] == "삭제: 소스 S001 · 패키지 receiving"
     for _ in range(200):
         if request(app, "GET", f"/api/runs/{run['id']}")[1]["status"] != "running":
@@ -290,43 +293,8 @@ def test_tailscale_serve_names_work_without_a_token_but_not_for_internal_calls(o
                    body={"run": "x", "secret": "y", "tool": "z"})[0] != 404
 
 
-def test_local_recovery_uses_pinned_record_and_checks_backup_bytes(server, store_root):
-    import subprocess
-    from pathlib import Path
-
+def test_recovery_api_removed(server):
     app, calls = server
-    folder = store_root / "recovery/op-7"
-    saved = folder / "before/knowledge/입고.md"
-    saved.parent.mkdir(parents=True)
-    saved.write_text("private backup text")
-    helper = Path(__file__).resolve().parents[2] / "dougle-remove/assets/recovery.pl"
-    files = json.loads(subprocess.check_output(["/usr/bin/perl", str(helper), "inventory", "op-7"],
-                                               env={"DOUGLE_RECOVERY_STORE": str(store_root)}))
-    assert list(files) == ["knowledge/입고.md"]
-    record = dict(format="dougle-recovery/v1", kind="source", title="입고", deleted_at="2026-12-22T00:00:00Z",
-                  targets=["S001"], files=files, state="ready")
-    path = folder / "record.json"
-    url = "/api/recoveries"
-    for invalid in ({"state": "pending"}, {"state": "restored"}, {"files": {"../outside": "a"*64}}):
-        path.write_text(json.dumps({**record, **invalid}))
-        assert request(app, "GET", url)[:2] == (200, [])
-    path.write_text(json.dumps(record))
-    status, rows, _ = request(app, "GET", url)
-    assert status == 200 and rows[0]["title"] == "입고" and "private" not in str(rows) and "S001" not in str(rows)
-    choice = {"ref": rows[0]["ref"]}
-    path.write_text(json.dumps({**record, "title": "다른 항목"}))
-    assert request(app, "POST", url, body=choice)[0] == 400
-    path.write_text(json.dumps(record))
-    saved.write_text("changed")
-    assert request(app, "POST", url, body=choice)[0] == 400
-    saved.unlink()
-    saved.symlink_to(store_root / "index.md")
-    assert request(app, "GET", url)[:2] == (200, [])
-    saved.unlink()
-    saved.write_text("private backup text")
+    assert request(app, "GET", "/api/recoveries")[0] == 404
+    assert request(app, "POST", "/api/recoveries", body={"ref": "a" * 64})[0] == 404
     assert not calls()
-    status, run, _ = request(app, "POST", url, body=choice)
-    assert status == 201 and run["kind"] == "remove"
-    command = app.runner.runs[run["id"]].argv
-    prompt = command[command.index("-p") + 1]
-    assert "복구 ID op-7" in prompt and choice["ref"] in prompt and "private backup text" not in prompt

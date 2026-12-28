@@ -333,6 +333,8 @@ def build_removal(action: str, sources: list[dict], packages: list[dict]) -> tup
         raise RunError("too_many_targets")
     parts = [
         "사용자가 Dougle GUI의 정리하기 화면에서 아래 대상을 직접 고르고 삭제를 확인했습니다. 작업: 삭제.",
+        "이 PC에서 영구 삭제하며 더글에서 복구할 수 없음을 확인했습니다. "
+        "삭제 도우미로 관련 로컬 파일과 임시 사본까지 정리하고 검증하세요. 범위가 바뀌면 멈추세요.",
     ]
     if sources:
         parts.append("연결한 소스(소스 기록 ID): " + "; ".join(f"{s['key']} ({s['title']})" for s in sources) + ".")

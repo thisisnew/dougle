@@ -1,6 +1,7 @@
+import { createHash } from 'node:crypto'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, renameSync, mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
@@ -148,4 +149,150 @@ test('correction preview follows downstream evidence, handles cycles and rejects
   assert.notEqual(run(analysis,result.ref).status,0)
   assert.notEqual(run({...plan,edges:[edge('order','missing')]}).status,0)
   assert.notEqual(run({...plan,nodes:[...nodes,nodes[0]]}).status,0)
+})
+
+function deletion(t) {
+  const f = fixture(t)
+  const invoke = (args, data) => f.perl([resolve('skills/dougle-remove/assets/erase.pl'), ...args], data)
+  function erase(args, data) {
+    const result = invoke(args, data)
+    assert.equal(result.status, 0, result.stderr)
+    return JSON.parse(result.stdout)
+  }
+  return {...f, invoke, erase}
+}
+
+function oldBackup(root, name, targets) {
+  const dir=join(root,'recovery',name)
+  mkdirSync(join(dir,'before','sources'),{recursive:true})
+  const path='sources/'+targets[0]+'.md'
+  writeFileSync(join(dir,'before',path),'old')
+  writeFileSync(join(dir,'record.json'),JSON.stringify({format:'dougle-recovery/v1',kind:'source',
+    state:'ready', targets, files:{[path]:createHash('sha256').update('old').digest('hex')}}))
+  return dir
+}
+
+test('permanent deletion removes selected local records, details, summaries, copies and rollback files only', t => {
+  const {root,read,erase} = deletion(t)
+  const q=read(['record'],sample)
+  const unit=join(root,'materials/S001')
+  mkdirSync(unit,{recursive:true})
+  writeFileSync(join(unit,'U000001.md'),'detail')
+  const cache=join(root,'sharing/approved-copies')
+  mkdirSync(cache,{recursive:true})
+  const copy=['demo/team','main','knowledge/shop','S001/C01']
+  const file=join(cache,createHash('sha256').update(JSON.stringify(copy)).digest('hex')+'.json')
+  writeFileSync(file,'private copy')
+  const old=oldBackup(root,'old',['S001'])
+  const other=oldBackup(root,'other',['S002'])
+  const selection={sources:['S001'],copies:[copy]}
+  const plan=erase(['plan'],selection)
+  assert.equal(plan.legacy,1)
+  const source=join(root,'sources/S001.md')
+  assert.ok(existsSync(source))
+  assert.equal(erase(['stage',plan.ref],selection).state,'pending')
+  const pending=join(root,'.deleting',plan.ref)
+  assert.equal(readFileSync(join(pending,'before/sources/S001.md'),'utf8'),'State: read\n')
+  writeFileSync(join(pending,'work','임시.md'),'temporary')
+  assert.equal(erase(['finish',plan.ref],{}).state,'deleted')
+  for (const path of [old,source,file,unit,join(root,q.id+'.json'),pending]) assert.equal(existsSync(path),false,path)
+  assert.deepEqual(readdirSync(join(root,'.deleting')),[])
+  assert.ok(existsSync(join(root,'sources/S002.md')))
+  assert.ok(existsSync(join(other,'record.json')))
+})
+
+test('mixed legacy backups, stale input and links fail before a destructive move', t => {
+  const {root,invoke,erase}=deletion(t)
+  const source=join(root,'sources/S001.md')
+  const selection={sources:['S001']}
+  const {ref}=erase(['plan'],selection)
+  writeFileSync(source,'edited')
+  assert.match(invoke(['stage',ref],selection).stderr,/stale_plan/)
+  assert.notEqual(invoke(['plan'],{sources:['../S001']}).status,0)
+  oldBackup(root,'mixed',['S001','S002'])
+  assert.match(invoke(['plan'],selection).stderr,/mixed_backup/)
+  symlinkSync(join(root,'sources'),join(root,'materials'))
+  assert.match(invoke(['plan'],selection).stderr,/link/)
+  assert.equal(readFileSync(source,'utf8'),'edited')
+})
+
+test('fetch only drops the imported copy and rejects changed or reintroduced records', t => {
+  const {root,invoke,erase}=deletion(t)
+  const source=join(root,'sources/S001.md')
+  const selection={fetch:'demo/team@abcdef0 knowledge/demo/', sources:['S001']}
+  assert.match(invoke(['plan'],selection).stderr,/private_source/)
+  writeFileSync(source,'Imported-From: otherdemo/team@abcdef0 knowledge/demo/sources/S001.md\n')
+  assert.match(invoke(['plan'],selection).stderr,/private_source/)
+  writeFileSync(source,'Imported-From: demo/team@abcdef0 knowledge/demo/sources/S001.md\n')
+  const {ref}=erase(['plan'],selection)
+  erase(['stage',ref],selection)
+  writeFileSync(source,'independent correction')
+  assert.match(invoke(['finish',ref],{}).stderr,/not_removed|private_source/)
+  assert.equal(readFileSync(source,'utf8'),'independent correction')
+  assert.ok(existsSync(join(root,'.deleting',ref,'before/sources/S001.md')))
+})
+
+test('fetch deletes an exact import and its legacy fetch snapshot, preserving independent records', t => {
+  const {root,invoke,erase}=deletion(t)
+  const source=join(root,'sources/S001.md')
+  writeFileSync(source,'Imported-From: github.com/demo/team@abcdef0 knowledge/demo/sources/S001.md\n')
+  const old=oldBackup(root,'fetch',['S001'])
+  const record=join(old,'record.json')
+  const meta=JSON.parse(readFileSync(record))
+  writeFileSync(record,JSON.stringify({...meta,kind:'fetch'}))
+  const selection={fetch:'demo/team@abcdef0 knowledge/demo/',sources:['S001']}
+  const {ref}=erase(['plan'],selection)
+  erase(['stage',ref],selection)
+  assert.match(invoke(['plan'],{sources:['S002']}).stderr,/pending/)
+  erase(['finish',ref])
+  assert.ok(!existsSync(source) && !existsSync(old))
+  assert.ok(existsSync(join(root,'sources/S002.md')))
+})
+
+test('disconnect requires the exact binding to be moved before final cleanup', t => {
+  const {root,erase,invoke}=deletion(t)
+  const binding=join(root,'sharing','team')
+  mkdirSync(binding,{recursive:true})
+  writeFileSync(join(binding,'binding.md'),'team')
+  const selection={packages:['team']}
+  const {ref}=erase(['plan'],selection)
+  erase(['stage',ref],selection)
+  assert.match(invoke(['finish',ref]).stderr,/binding_remains/)
+  const work=join(root,'.deleting',ref,'work','sharing')
+  mkdirSync(work)
+  renameSync(binding,join(work,'team'))
+  erase(['finish',ref])
+  assert.ok(!existsSync(binding) && !existsSync(work))
+})
+
+test('cleanup after a commit interruption never replays deletion on the active store', t => {
+  const {root,erase,invoke}=deletion(t)
+  const selection={sources:['S001']}
+  const {ref}=erase(['plan'],selection)
+  erase(['stage',ref],selection)
+  const pending=join(root,'.deleting')
+  const committed=join(pending,'committed-'+ref)
+  renameSync(join(pending,ref),committed)
+  const active=join(root,'sources/S001.md')
+  writeFileSync(active,'new independent content')
+  const link=join(committed,'work','foreign')
+  symlinkSync(active,link)
+  assert.match(invoke(['finish',ref]).stderr,/link/)
+  rmSync(link)
+  assert.equal(erase(['finish',ref]).state,'deleted')
+  assert.deepEqual(readdirSync(pending),[])
+  assert.equal(readFileSync(active,'utf8'),'new independent content')
+})
+
+test('qualified legacy IDs do not remove the same source ID in another workspace', t => {
+  const {root,erase}=deletion(t)
+  const legacy=join(root,'workspaces/old/sources')
+  mkdirSync(legacy,{recursive:true})
+  writeFileSync(join(legacy,'S001.md'),'legacy')
+  const selection={sources:['old~S001']}
+  const {ref}=erase(['plan'],selection)
+  erase(['stage',ref],selection)
+  erase(['finish',ref])
+  assert.ok(!existsSync(join(legacy,'S001.md')))
+  assert.ok(existsSync(join(root,'sources/S001.md')))
 })

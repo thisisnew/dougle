@@ -269,7 +269,7 @@ export function PlanPicker({ plan, confirm, fix = NO_FIX }: { plan: Plan; confir
       <div className="actions"><span className="hint" data-picked="">{`올릴 지식 ${up}개 · 삭제할 지식 ${down}개 선택`}</span><button className="primary" data-review="" disabled={!(up || down) || applying}
         onClick={() => { setErrors([]); setGoing(false); setReview({ add: order('add'), remove: order('remove'), seq: (review?.seq || 0) + 1 }); }}>반영</button></div>
       <div data-review-box="">{review ? <>
-        <div className="notice warn">아래 내용을 팀 저장소에 반영합니다. 고르지 않은 항목은 내 PC와 원격 모두 그대로 둡니다.{review.remove.length ? ' 팀원이 다음에 가져오면 해당 사본을 백업한 뒤 삭제합니다. 팀원이 직접 연결한 근거와 정정은 남습니다.' : ''}</div>
+        <div className="notice warn">아래 내용을 팀 저장소에 반영합니다. 고르지 않은 항목은 내 PC와 원격 모두 그대로 둡니다.{review.remove.length ? ' 팀원이 다음에 가져오면 해당 팀 사본이 PC에서 영구 삭제됩니다. 팀원이 직접 연결한 근거와 정정은 남습니다.' : ''}</div>
         {list('add', '올릴 지식', review.add)}{list('remove', '삭제할 지식', review.remove)}
         <div className="actions"><button type="button" data-cancel="" onClick={() => setReview(null)}>취소</button><button type="button" className="primary" data-go="" disabled={going}
           onClick={() => { setGoing(true); confirm({ selection: { revision: plan.revision, add: review.add, remove: review.remove } }, e => { setErrors(l => [...l, e]); setGoing(false); }); }}>{review.remove.length ? '삭제 ' + review.remove.length + '건 포함하여 게시' : '이대로 반영'}</button></div>

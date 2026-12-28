@@ -101,7 +101,7 @@ whole record, core and evidence, equals B; an added evidence entry or a correcti
 
 - RECORD_REMOVAL: nothing to delete; carry the entry forward.
 - REMOVE: delete the claim (and on fetch, its imported-only notes, topic sections and links) and
-  carry the entry forward. On fetch, back up affected notes and keep the interruption record
+  carry the entry forward. On fetch, stage permanent deletion and record pending changes
   first; replace incoming links with a plain note that the target was removed.
 - KEEP_OTHER: keep the other side's claim, dropping only evidence from sources the removal list
   names. On fetch this keeps the recipient's own independently connected evidence and reported
@@ -161,7 +161,7 @@ and still finish any needed local reconciliation/checkpointing below.
 
 After remote read-back succeeds, save the publication receipt separately. Reconcile the
 same affected shared claims back into local notes, preserving private/unselected records
-and local freshness settings, using fetch's backups and conflict-aware writes. Imported
+and local freshness settings, using fetch's temporary work area and conflict-aware writes. Imported
 remote changes need recheck. Advance the COMMON comparison base only after this local
 reconciliation also succeeds. A successful push alone does not establish a common base.
 Otherwise record remote_succeeded/local_pending; next invocation verifies that receipt and

@@ -11,7 +11,7 @@ const market = await json('.claude-plugin/marketplace.json')
 check(market.plugins.length === 1 && market.plugins[0].source === './plugins/dougle', 'marketplace source')
 for (const host of ['claude','codex']) {
   const p = await json(`plugins/dougle/.${host}-plugin/plugin.json`)
-  check(p.name === 'dougle' && p.version === '0.8.140', `${host} manifest`)
+  check(p.name === 'dougle' && p.version === '0.8.141', `${host} manifest`)
 }
 // Local development leftovers (installed packages, Python caches, virtual environments) are ignored by git and are
 // never part of a skill, in skills/ or in the plugin copy.
@@ -33,13 +33,13 @@ for (const name of ['dougle-connect','dougle-ask','dougle-review-code','dougle-r
  for(const p of all) {
   const isViewAsset = name==='dougle-ask' && ['impact.pl','team-updates.pl','materials.pl','companions.pl','companions.tsv.gz','session.mjs','scene.mjs','view.mjs','client.mjs','view.css'].some(file=>p===resolve(dir,'assets',file))
   const isEditorAsset = name==='dougle-humanize-korean' && /^(scripts\/(checks|console|restore_modality|verify|verify_gates)\.py|references\/(metrics(_v2)?\.py|baseline(_v2)?\.json))$/.test(p.slice(dir.length+1))
-  const isRecovery = name==='dougle-remove' && p===resolve(dir,'assets/recovery.pl')
+  const isDeletion = name==='dougle-remove' && p===resolve(dir,'assets/erase.pl')
   const isPublishScanner = name==='dougle-publish' && ['scripts/publish.pl','scripts/PublicationScope.pm','scripts/PublicationTransport.pm','scripts/share-copy.pl','scripts/check-publication.pl','scripts/check-sensitive.sh','scripts/check-sensitive-fast.pl','scripts/sensitive-rules.awk'].includes(p.slice(dir.length+1))
   const isBotResource = name==='dougle-bot' && ['scripts/bot.sh','assets/slack-manifest.yaml','assets/requirements.txt','assets/runtime.sha256','assets/dougle_bot-0.1.31-py3-none-any.whl'].includes(p.slice(dir.length+1))
   // The GUI keeps its runtime (assets), its built page (static: app.js and app.css are the build output of web/),
   // the React source with its lock file and tests (web/), and the Python tests and settings in the skill folder.
   const isGuiResource = name==='dougle-gui' && /^(scripts\/gui\.sh|pyproject\.toml|assets\/dougle_gui\/(\w+\.py|agents\/\w+\.py|static\/(app\.js|app\.css|index\.html|theme\.js|favicon\.png))|tests\/\w+\.py|web\/(package\.json|package-lock\.json|tsconfig\.json|vite\.config\.ts|src\/([\w-]+\/)?[\w.-]+\.(tsx?|css)))$/.test(p.slice(dir.length+1))
-  check(p.endsWith('.md') || isViewAsset || isRecovery || isEditorAsset || isPublishScanner || isBotResource || isGuiResource,'only declared skill resources and optional bot and GUI runtimes')
+  check(p.endsWith('.md') || isViewAsset || isDeletion || isEditorAsset || isPublishScanner || isBotResource || isGuiResource,'only declared skill resources and optional bot and GUI runtimes')
   // Every file, text or binary (wheel, icon, built GUI bundle), is compared byte for byte with the plugin copy.
   const relative=p.slice(resolve(root,'skills').length+1)
   const bytes=await readFile(p)

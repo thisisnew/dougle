@@ -360,7 +360,7 @@ it('preselects safe removals, warns before sending, and respects opt-out', () =>
   expect(box('D').disabled).toBe(true);
   expect(row('E')).toBeNull();
   fireEvent.click(ui.getByText('반영'));
-  expect(document.querySelector('[data-review-box]')?.textContent).toContain('백업한 뒤 삭제');
+  expect(document.querySelector('[data-review-box]')?.textContent).toContain('PC에서 영구 삭제');
   expect(confirm).not.toHaveBeenCalled();
   fireEvent.click(box('C'));
   expect(ui.queryByText('이대로 반영')).toBeNull();

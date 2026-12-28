@@ -188,3 +188,16 @@ def test_material_units_follow_exact_connected_source(store_root):
     for key, unit in [("S999", "U000001"), ("S001", "U000002"), ("S001", "../../index")]:
         with pytest.raises(StoreError):
             store.material_text(key, unit)
+
+
+@pytest.mark.parametrize("origin", [
+    "anotherexample/knowledge@abc1234 knowledge/receiving/sources/S001.md",
+    "example/knowledge@abc1234 knowledge/receiving-extra/sources/S001.md",
+    "example/knowledge-2@abc1234 knowledge/receiving/sources/S001.md",
+])
+def test_removal_excludes_similarly_named_packages(store_root, origin):
+    store = Store(store_root)
+    (store_root / "sources" / "S003.md").write_text(
+        f"# S003 — Other API\nState: read\nImported-From: {origin}\n", encoding="utf-8")
+    assert next(s for s in store.sources() if s["key"] == "S003")["package"] == ""
+    assert store.removal_preview([], ["example"])["imported_sources"] == 0

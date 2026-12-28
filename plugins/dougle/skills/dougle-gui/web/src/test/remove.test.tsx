@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Recoveries, RemoveForm } from '../pages/Remove';
+import { RemoveForm } from '../pages/Remove';
 import { stubFetch } from './fetchStub';
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -53,17 +53,20 @@ it('preselects only the requested source without starting a deletion', () => {
   expect(calls).toHaveLength(0);
 });
 
-it('confirms a specific local recovery without posting backup bodies or paths', async () => {
-  const row = { ref: 'abc', title: '입고 정책', count: 1, at: '2026-12-22T00:00:00Z', kind: 'source' };
-  const calls = stubFetch({ '/api/recoveries': body => body ? { id: 'job' } : [row], '/api/runs': [] });
+it('warns before permanent deletion and sends the confirmed preview only', async () => {
+  const preview = { revision: 'checked', sources: [], packages: [], topics: 0, claims_only: 0, claims_shared: 0,
+    topics_emptied: 0, imported_sources: 0, topic_list: [] };
+  const calls = stubFetch({ '/api/removal': body => body ? { id: 'job' } : preview, '/api/runs': [] });
   const onStart = vi.fn();
-  const ui = render(<Recoveries onStart={onStart} />);
-  fireEvent.click(await ui.findByText(/최근 삭제한 자료/));
-  fireEvent.click(ui.getByText('복구'));
-  fireEvent.click(ui.getByText('취소'));
+  render(<RemoveForm sources={sources} bindings={bindings} initial="S001" job={null} onStart={onStart} />);
+  await act(async () => { fireEvent.click(screen.getByText('삭제')); });
+  expect(screen.getByRole('alert').textContent).toContain('복구할 수 없습니다');
+  fireEvent.click(screen.getByText('취소'));
   expect(calls.filter(c => c.method === 'POST')).toHaveLength(0);
-  fireEvent.click(ui.getByText('복구'));
-  await act(async () => { fireEvent.click(ui.getByText('이 PC에 복구')); });
-  expect(calls.filter(c => c.method === 'POST').map(c => c.body)).toEqual([{ref: row.ref}]);
+  await act(async () => { fireEvent.click(screen.getByText('삭제')); });
+  await act(async () => { fireEvent.click(screen.getByText('영구 삭제')); });
+  expect(calls.filter(c => c.method === 'POST').map(c => c.body)).toEqual([
+    {action: 'delete', revision: 'checked', sources: ['S001'], packages: []}
+  ]);
   expect(onStart).toHaveBeenCalledWith({id:'job'});
 });
