@@ -1,0 +1,230 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>✦ dougle · 조사 화면</title>
+<style>
+:root{color-scheme:dark;--base:#070f19;--panel:#0c1927;--edge:#203344;--soft:#96acbf;--text:#edf5fc;--a:#52e4d2;--h:#ff986a;--b:#89b9ff;--mono:'SFMono-Regular',Menlo,Consolas,monospace}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 48% -20%,#112737,transparent 62%),var(--base);min-height:100vh;color:var(--text);font:15px/1.55 'Apple SD Gothic Neo','Malgun Gothic',sans-serif;word-break:keep-all;-webkit-font-smoothing:antialiased}button{cursor:pointer;color:inherit;font:inherit;background:none;border:0;padding:0}button:focus-visible{outline:2px solid white;outline-offset:2px}button:hover{color:white}svg{display:block}button svg,.icon,.foot svg{width:18px;height:18px;flex-shrink:0}header{border-bottom:1px solid var(--edge);background:#07111cc9}.wrap{width:min(1280px,93%);margin:auto}.top,.row,nav,button,.brand,.key,.intro,.pill{display:flex;align-items:center;gap:9px}.top,.row{justify-content:space-between}.top{height:72px}.brand{font:700 24px/1 'Avenir Next',sans-serif;letter-spacing:-1px}.brand svg{width:28px;height:28px;color:var(--a)}.brand small,.mono,.eyebrow,time,pre{font:12px/1.5 var(--mono);color:var(--soft);letter-spacing:.02em}.brand small{padding:3px 6px;border:1px solid #32485a;border-radius:5px;font-size:11px;margin-left:4px}
+nav{background:#07111b;border:1px solid var(--edge);padding:4px;gap:4px;border-radius:12px}nav button,.action{font-size:14px;font-weight:600;padding:8px 18px;border-radius:8px;color:#a1b6c9}nav [aria-pressed=true]{color:var(--a);background:#123136;box-shadow:inset 0 0 0 1px #23514f}.action{border:1px solid #304556;padding:8px 13px;color:#c6d7e4}.action:hover,nav button:hover{background-color:#172c3d}
+main{padding:clamp(24px,4.4vh,52px) 0 45px}.eyebrow{display:flex;gap:10px;align-items:center}.pill{font:600 13px/1.5 'Apple SD Gothic Neo',sans-serif;color:var(--h);padding:3px 9px;border-radius:5px;background:#ff8b5115}.dot{width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 10px currentColor;display:inline-block}.divider{width:1px;height:12px;background:#344756;margin:0 4px}h1,h2,h3,p{margin:0}h1{margin:12px 0 6px;font-size:clamp(26px,2.6vw,38px);line-height:1.3;letter-spacing:-.038em}em{font-style:normal;color:var(--h)}.desc{font-size:16px;color:#b3c6d6}.grid{display:grid;grid-template-columns:minmax(0,2.26fr) minmax(320px,1fr);gap:18px;margin-top:26px}.panel{min-width:0;background:var(--panel);border:1px solid var(--edge);border-radius:17px;overflow:hidden}.board{display:flex;flex-direction:column}.bar{padding:18px 23px;border-bottom:1px solid var(--edge);flex-wrap:wrap;gap:6px}h2{font-size:17px;font-weight:700;letter-spacing:-.02em}.key{font-size:12px;color:#9fb5c9;gap:17px}.key span{display:flex;align-items:center;gap:7px}.key i{box-shadow:none}.canvas{flex:1;display:grid;align-items:center;overflow:auto;background:radial-gradient(ellipse at 51% 53%,#1c3c4e47,transparent 66%),radial-gradient(#45607d42 .8px,transparent 1px) 0 0/18px 18px,#091522}.map{width:100%;min-width:620px;user-select:none}.map text,.chart text{fill:#c2d6e5;font-size:14px;font-weight:500}.map .cap{fill:#89a4bb;font-size:12px;letter-spacing:.07em}.map .name{font-size:17px;font-weight:650;fill:#f0f7fc}.map .value{font:600 15px var(--mono);fill:currentColor}.map .wire{fill:none;stroke:currentColor;stroke-opacity:.32;stroke-width:2}.map .pulse{stroke-dasharray:5 30;animation:run 3s linear infinite;stroke-opacity:.9;stroke-linecap:round}.node{cursor:pointer;outline:none}.node .card{stroke:currentColor;stroke-opacity:.4;fill:#0f2231}.node.hot .card{fill:#2b2223}.node:hover .card,.node:focus-visible .card,.node.active .card{stroke-opacity:1;stroke-width:1.7}.node.active .card{filter:url(#glow)}.node.active .bracket{opacity:1}.bracket{opacity:0;fill:none;stroke:currentColor;stroke-width:2}.orbit{transform-box:fill-box;transform-origin:center;animation:turn 36s linear infinite}
+@keyframes turn{to{transform:rotate(360deg)}}@keyframes run{to{stroke-dashoffset:-70}}@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--edge);padding:19px 4px}.steps button{position:relative;align-items:flex-start;flex-direction:column;gap:5px;text-align:left;font-size:14px;line-height:1.45;padding:0 19px;color:#c4d5e3}.steps button+button{border-left:1px solid var(--edge)}.steps button:hover{color:white}.steps time{display:flex;align-items:center;gap:9px}.steps button:hover time,.steps [aria-pressed=true] time{color:var(--a)}.steps [aria-pressed=true] time i{background:var(--a)}
+aside{padding:23px 24px;display:flex;flex-direction:column;--c:var(--h)}.status{font-size:13px;color:var(--c);display:flex;gap:7px;align-items:center}.selected{font-size:22px;letter-spacing:-.025em;margin-top:16px}.hero{color:var(--c);font:600 clamp(32px,3vw,44px)/1.3 'Avenir Next',sans-serif;letter-spacing:-.03em;font-variant-numeric:tabular-nums}.hero small{font-size:18px;margin-left:5px}.muted{color:var(--soft);font-size:14px}.chart{margin:16px 0 12px;width:100%;max-height:126px}.chart text{font:12px var(--mono);fill:#92aabf}.info{border-top:1px solid var(--edge);padding:16px 0 18px}.info h3{font-size:14px;color:#bbcede}.info ul{list-style:none;padding:0;margin:7px 0 0}.info li{font-size:14px;color:#d6e4f0;position:relative;padding-left:14px;margin:5px 0}.info li:before{content:'';background:var(--c);position:absolute;left:0;top:9px;width:4px;height:4px;border-radius:50%}.link{padding:11px 16px;border-radius:9px;background:#103638;color:#79ebdc;font-size:14px;font-weight:700;border:1px solid #285551;margin-top:auto;justify-content:space-between}.link:hover{background:#194748}
+dialog{background:var(--panel);border:1px solid #31485b;color:var(--text);width:min(620px,92vw);border-radius:17px;padding:24px;box-shadow:0 24px 120px #0008}dialog::backdrop{background:#000a;backdrop-filter:blur(6px)}dialog h2{font-size:20px}dialog button{border-radius:6px;padding:5px;background:#223345}dialog p{margin-top:15px;color:#b2c7d9}pre{font-size:14px;line-height:1.9;color:#a4f8e5;background:#06111d;padding:17px;border-radius:9px;overflow:auto}dialog .link{display:inline-flex}.foot{margin-top:14px;color:#819aaf;font-size:13px}.foot .icon{width:15px;height:15px}
+@media(max-width:970px){.grid{grid-template-columns:1fr}aside{display:grid;grid-template-columns:1fr 1fr;gap:0 30px}.metric,.info{grid-column:1}.info{padding:12px 0;border:0}.chart{grid-column:2;grid-row:2/4;align-self:center;max-height:none}aside .row{grid-column:1/-1}.link{grid-column:2}.map{min-width:0}.wrap{width:94%}}
+@media(max-width:710px){.top{flex-wrap:wrap;height:auto;padding:14px 0;gap:14px}nav{order:3;width:100%}nav button{flex:1;justify-content:center;padding:7px 2px;font-size:13px;gap:5px}.top .action{font-size:13px}.wrap{width:92%}.grid{margin-top:19px;gap:12px}.canvas{display:block}.map{min-width:0}.bar{padding:13px 15px}.bar h2{font-size:15px}.key{gap:9px}.steps{padding:10px 14px;display:flex;flex-direction:column;gap:7px}.steps button{align-items:center;flex-direction:row;padding:2px 0;gap:12px;font-size:13px}.steps button+button{border:none}aside{display:flex;padding:18px}.chart{max-height:134px}.info{border-top:1px solid var(--edge)}.link{margin-top:0}.eyebrow{font-size:11px;gap:7px}.desc{font-size:15px}pre{font-size:12px}.foot{display:none}}
+#pixel-nav{margin:16px auto 12px;width:100%;display:flex}#pixel-nav button{flex:1;justify-content:center;padding:7px 0;background:transparent}#pixel-nav [aria-pressed=true]{background:#103639;color:var(--a)}
+#screen{border-radius:10px;background:#060f1c;overflow:hidden;margin-bottom:14px;box-shadow:0 0 0 1px #284057}#pixel{color:white;font:16px/20px Menlo,Consolas,monospace;white-space:pre;margin:0 auto;padding:17px 16px;width:540px;overflow:visible;letter-spacing:0;background:none;transform-origin:0 0;font-variant-ligatures:none}
+
+@media(max-width:580px){dialog:has(#pixel){padding:14px;width:97vw}#pixel-nav button{font-size:12px;gap:3px}}#draft{border:1px solid #334759;border-radius:10px;background:#101c2a;padding:22px;font-size:16px;line-height:1.65}
+#draft strong{color:#f4f7fb;display:block}#draft ul{padding-left:1.15em;margin:13px 0 16px;color:#e0eaf3}#draft li+li{margin-top:6px}#draft li::marker{color:#b3c9dd}
+#draft strong:first-of-type{font-size:1.06em;line-height:1.5}
+#draft pre{border:1px solid #334759;font:16px/1.48 Menlo,monospace;letter-spacing:0;margin:16px 0;padding:14px 16px;color:#edf6fe;background:#0a1521}
+#draft strong:last-child{margin-top:16px;color:#e0ebf3;font-size:14px}
+@media(max-width:510px){#draft{padding:12px;font-size:15px}#draft pre{font-size:clamp(10px,3.6vw,14px);padding:8px}}
+#versions{display:flex;justify-content:center;gap:4px;margin:0 0 12px}
+#versions button{font-size:13px;color:var(--soft);background:transparent;padding:4px 13px;border:1px solid transparent}
+#versions button[aria-pressed=true]{background:#1a3046;border-color:#304a63;color:#f2f8ff}
+#pixel[data-size=compact]{width:365px;padding:15px 10px;line-height:21px}
+#pixel [role=link]:hover{text-decoration:underline}
+#pixel [role=link]:focus-visible{outline:2px solid var(--a)}
+#draft p{margin:7px 0 0;color:#e0eaf3}#draft p b{color:#fff;font-weight:700}#draft ul{margin-bottom:8px}#draft{line-height:1.55}#draft .topic{display:block;color:#f5f8fc;margin-top:14px}#draft .topic+ul,#draft .topic+p{margin-top:4px}#draft li+li{margin-top:5px}#draft pre{margin:13px 0}#draft{word-break:keep-all;overflow-wrap:anywhere}dialog:has(#draft:not([hidden])){width:min(680px,95vw);max-height:94dvh}dialog:has(#draft:not([hidden]))>.row{position:sticky;top:-1px;background:var(--panel);z-index:2}</style></head>
+<body><header><div class="top wrap"><div class="brand"><svg viewBox="0 0 32 32" fill="currentColor"><path d="M14 1Q15 14 28 16Q15 17 14 31Q13 18 0 16Q13 15 14 1M26 0Q26 5 32 6Q26 6 26 12Q25 6 20 6Q25 5 26 0"/></svg>dougle <small>예시</small></div><nav id="nav" aria-label="조사 예시"></nav><button class="action" id="cli">CLI 보기</button></div></header>
+<main class="wrap"><section id="head"></section><div class="grid"><section class="panel board"><div class="row bar"><h2 id="title"></h2><div class="key" id="key"></div></div><div class="canvas" id="canvas"></div><div class="steps" id="steps"></div></section><aside class="panel" id="detail" aria-live="polite"></aside></div><div class="foot intro" id="hint"></div></main>
+<dialog id="dialog"><div class="row"><h2 id="dt"></h2><button aria-label="닫기" id="close"></button></div><div id="body"></div></dialog>
+<script id="pixel-frames" type="application/json">{"palette":{"w":"#f2f8ff","d":"#adc0d3","s":"#405870","c":"#54e1cd","b":"#69b6fa","h":"#ff966c","a":"#ffce83","g":"#228f91","o":"#cd6247","k":"#886052","u":"#875243","j":"#553834","t":"#abceef","v":"#ffb496","m":"#5caaa7"},"frames":["~c✦ dougle  ~s╱  ~d주문 API                        ~d14:20\n\n~h▌ ~wALB-B 경로만 지연  ~h39.5배~d (14:12 대비)\n\n~d 응답 시간 p95  [1]\n ~d14:12                ~a14:16                 ~d14:20\n ~c122 ms              ~a580 ms              ~h4,820 ms\n ~s                       ┊                ~h▁▂▃▄▄▅▆▇\n ~s                       ┊            ~h▂▄▅▇████████\n ~s                       ┊       ~h▁▃▅▇█~o████████████\n ~s                       ┊  ~h▁▃▄▆█~u█████████████████\n ~c▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▂▃▃▄~a▄~h▅▇~j██████████████████████\n~s──────────────────────────────────────────────────\n~d  경로           요청/초      전체 p95     서버 p95\n~d  ALB-A           600        ~w128 ms       109 ms\n~h▶ ALB-B           600      4,820 ms     4,710 ms\n~d  ALB-C           600        ~w141 ms       120 ms\n\n~w14:16부터 주문 서버 B도 느려졌습니다. [2]\n~d유입량은 같습니다. ALB 병목은 미확인입니다.\n~s──────────────────────────────────────────────────\n~c↗ 자세한 내용은 브라우저에서 확인하세요","~c✦ dougle  ~s╱  ~d관리 서버                       ~d09:42\n\n~h▌ ~wSSH 포트가 ~h외부에 열려 있습니다\n\n~d 09:32  접근 허용 범위 변경 [1]\n~c 사내 VPN           ~s━━━━━━▶  ~h모든 IPv4 주소\n~d 10.8.0.0/16                ~h0.0.0.0/0\n\n~s──────────────────────────────────────────────────\n~w 인터넷          ~d허용 대상           접근 결과\n~s   │\n~h   ├━ 22  ━━━━━▶ 관리 서버 ━━━━━━▶ SSH 노출\n~s   │                 ┊\n~s   │                 ~w×  ~dDB 접근 차단 [3]\n~s   │                 ┊\n~c   └─ 443 ──▶ 앱 ──▶ 주문 DB\n \n~w로그인 성공 여부는 미확인입니다.\n~d인증 로그가 필요합니다. [2]\n~s──────────────────────────────────────────────────\n~c↗ 자세한 내용은 브라우저에서 확인하세요","~c✦ dougle  ~s╱  ~dSKU-1042                        ~d16:08\n\n~h▌ ~w부분 취소 후 ~h판매 재고 3개 부족\n\n~d  16:00          16:03           ~a16:08\n~d  시작           주문 −12        ~a취소 +3\n\n~w  100 ━━━━━━━━━━━━┓\n~s                  ┃\n~s                  ┃\n~s                  ┃                ~c┏━━ 91  창고\n~w                  ┗━━ 88 ━━━━━━━━━━~h┻━━ 88  판매\n\n~s──────────────────────────────────────────────────\n~c  창고  ~w88 + 3 = 91개    ~c취소 반영  ~d[1]\n~h  판매  ~w88 + 0 = 88개    ~h기록 없음  ~d[2]\n\n~w판매 재고에 취소 기록이 없습니다.\n~d지연과 누락 모두 가능합니다.\n~s──────────────────────────────────────────────────\n~c↗ 자세한 내용은 브라우저에서 확인하세요"],"drafts":[{"lead":"14:16부터 주문 API의 ALB-B 경로에서만 응답이 느려졌습니다.","action":["주문 서버 B의 요청 기록","에서 14:16 전후로 어떤 작업이 느려졌는지 먼저 확인해 주세요."],"sections":[["서버 B를 먼저 보는 이유",["14:20 기준 세 경로의 요청량은 각각 초당 600건으로 같았습니다.","14:12부터 14:20까지 B 경로의 응답 시간(p95)은 122ms에서 4,820ms로 늘었습니다. 같은 시간 주문 서버 B도 104ms에서 4,710ms로 느려졌습니다."]],["아직 확인할 부분",["두 지표만으로는 ALB 자체가 원인인지 알 수 없습니다. 같은 요청의 서버 처리 시간과 외부 응답 대기 시간을 나눠 비교해 주세요."]]],"chart":"응답 시간 p95  ·  14:12~14:20\n             ↓ 14:16\n  ALB-A  ▁▁▁▁▁▁▁▁▁    128 ms\n▶ ALB-B  ▁▁▁▁▂▄▅▇█  4,820 ms\n  ALB-C  ▁▁▁▁▁▁▁▁▁    141 ms"},{"lead":"관리 서버의 SSH 포트가 모든 IPv4 주소에 열려 있습니다.","action":["SSH 접근을 사내 VPN으로 다시 제한","해 주세요."],"sections":[["노출된 범위",["09:32에 보안 그룹의 22번 포트 허용 범위가 사내 VPN에서 모든 IPv4 주소로 바뀌었습니다. 관리 서버에는 공인 IP가 연결돼 있습니다.","주문 DB는 주문 앱에서 오는 연결만 허용합니다. 관리 서버에서 DB로 직접 연결하는 경로는 차단돼 있습니다."]],["실제 접속 여부",["인증 로그가 없어 외부 로그인 성공 여부는 확인되지 않았습니다. 09:32 이후의 로그인 성공 기록에서 접속 IP와 계정을 확인해 주세요."]]],"chart":"인터넷\n  ├━ SSH 22 ━━━▶ 관리 서버\n  │                  × 차단\n  └─ HTTPS ──▶ 앱 ──▶ 주문 DB"},{"lead":"SKU-1042의 판매 재고가 부분 취소 후 창고보다 3개 적습니다.","action":["수량을 직접 조정하기 전에"," 판매 시스템에서 16:08 취소 요청의 처리 상태를 확인해 주세요."],"sections":[["재고가 달라진 시점",["16:03에 주문 12개를 반영한 뒤 양쪽 재고는 모두 88개였습니다.","16:08에 3개를 취소하자 창고 재고는 91개로 늘었습니다. 판매 재고는 88개 그대로이고, 취소 반영 기록은 아직 없습니다."]],["처리 상태별 조치",["처리 중이라면 완료 후 두 수량을 다시 비교해 주세요. 지금 3개를 더하면 취소가 반영될 때 중복으로 늘어날 수 있습니다.","실패했거나 요청이 보이지 않으면 주문 번호로 취소 전송 이력과 오류 기록을 확인해 주세요."]]],"chart":"16:03 주문       16:08 취소\n       −12          +3\n                 ┏━━ 91  창고\n100 ━━ 88 ━━━━━━━┻━━ 88  판매"}],"previous":["~c✦ dougle  ~s╱  ~d주문 API~d  ·  14:20\n\n~h▌ ~wALB-B 경로만 지연  ~h122 → 4,820 ms  ~a39.5배\n\n~d  응답 시간 p95 [1]      ~a14:16 급증\n~d5s ~s│  ~s     ~s     ~s     ~s     ~s ┊   ~s     ~s     ~h▂▂▂  ~h▇▇▇\n~d   ~s│  ~s     ~s     ~s     ~s     ~s ┊   ~s     ~h▁▁▁  ~h███  ~h███\n~d3s ~s│  ~s     ~s     ~s     ~s     ~s ┊   ~s     ~h███  ~h███  ~h███\n~d   ~s│  ~s     ~s     ~s     ~s     ~s ┊   ~h▇▇▇  ~o███  ~o███  ~h███\n~d1s ~s│  ~c▁▁▁  ~c▁▁▁  ~c▁▁▁  ~c▁▁▁  ~a▅▅▅  ~o███  ~o███  ~o███  ~h███\n~s   └──────────────────────────────────────────────\n~d     14:12               14:16               14:20\n\n~d  경로                   전체 p95      서버 p95 [2]\n~d  ALB-A  ~c▎~s░░░░░░░░░░░    ~w128 ms        109 ms\n~h▶ ALB-B  ~h███████████▋~s  ~h4,820 ms      4,710 ms\n~d  ALB-C  ~c▍~s░░░░░░░░░░░    ~w141 ms        120 ms\n\n~w주문 서버 B도 같은 시점에 느려졌습니다.\n~dALB 자체가 원인인지는 아직 알 수 없습니다.\n~s─────────────────────────────────────────────────\n~c↗ 자세한 내용은 브라우저에서 확인하세요","~c✦ dougle  ~s╱  ~d관리 서버~d  ·  09:42\n\n~h▌ ~w관리 서버의 SSH 포트가 ~h외부에 열려 있습니다.\n\n~d  09:32  ~w접근 허용 범위 변경  ~d[1]\n~c  사내 VPN       ~s━━━━▶  ~h모든 IPv4 주소\n~d  10.8.0.0/16           ~h0.0.0.0/0\n\n~s─────────────────────────────────────────────────\n~w  인터넷                ~d접근 경로\n~s    │\n~h    ├━━ 22  ━━━▶ sg-admin ━━━▶ 관리 서버\n~s    │                              ┊\n~s    │                              ~w×  ~d차단 [3]\n~s    │                              ┊\n~c    └── 443 ───▶ 주문 앱 ─────▶ 주문 DB\n\n~w실제 로그인 여부는 확인되지 않았습니다.\n~d관리 서버의 인증 로그가 필요합니다. [2]\n~s─────────────────────────────────────────────────\n~c↗ 자세한 내용은 브라우저에서 확인하세요","~c✦ dougle  ~s╱  ~dSKU-1042~d  ·  16:08\n\n~h▌ ~w부분 취소 후 판매 재고가 ~h3개 적습니다.\n\n~d  16:00         16:03            ~a16:08\n~d  시작          주문 −12         ~a취소 +3\n\n~w  100 ━━━━━━━━━━━┓\n~s                 ┃\n~s                 ┃\n~s                 ┃                 ~c┏━━ 91  창고\n~w                 ┗━━ 88 ━━━━━━━━━━━~h┻━━ 88  판매\n~s                                      └─ ~h−3개\n\n~s─────────────────────────────────────────────────\n~d  취소 반영 내역\n~c  창고  ~w88 + 3 = 91개     ~c반영 완료  ~d[1]\n~h  판매  ~w88 + 0 = 88개     ~h기록 없음  ~d[2]\n\n~w처리가 늦어진 건지 누락된 건지는 아직 모릅니다.\n~s─────────────────────────────────────────────────\n~c↗ 자세한 내용은 브라우저에서 확인하세요"],"compact":["~c✦ dougle  ~s╱  ~d주문 API        ~d14:20\n\n~h▌ ~wALB-B 경로만 지연  ~h39.5배\n\n~d 응답 시간 p95  [1]\n ~d14:12        ~a14:16         ~d14:20\n ~c122 ms      ~a580 ms      ~h4,820 ms\n ~s               ┊          ~h▁▃▄▅▆▇\n ~s               ┊      ~h▁▃▅▇~o██████\n ~s               ┊  ~h▁▃▅▇~u██████████\n ~c▁▁▁▁▁▁▁▁▁▁▁▁▁▂▃~a▃~h▅▇~j██████████████\n~s──────────────────────────────────\n~d 경로       전체      서버 [2]\n~d A        ~w128 ms        109 ms\n~h B      4,820 ms      4,710 ms\n~d C        ~w141 ms        120 ms\n\n~w14:16부터 서버 B도 느려졌습니다.\n~dALB 자체의 병목은 미확인입니다.\n~s──────────────────────────────────\n~c↗ 브라우저에서 자세히 보기","~c✦ dougle  ~s╱  ~d관리 서버       ~d09:42\n\n~h▌ ~wSSH 포트가 ~h외부에 열려 있습니다\n\n~d 09:32  접근 허용 범위 변경 [1]\n~c 사내 VPN    ~s━━▶  ~h모든 IPv4 주소\n~d 10.8.0.0/16      ~h0.0.0.0/0\n\n~s──────────────────────────────────\n~w 인터넷\n~s   │\n~h   ├━ 22 ━▶ 관리 서버 ~h[노출]\n~s   │            ×  ~d차단 [3]\n~c   └─ 443 ▶ 앱 ─▶ DB\n \n~w로그인 성공 여부는 미확인입니다.\n~d인증 로그가 필요합니다. [2]\n~s──────────────────────────────────\n~c↗ 브라우저에서 자세히 보기","~c✦ dougle  ~s╱  ~dSKU-1042        ~d16:08\n\n~h▌ ~w부분 취소 후 ~h판매 재고 3개 부족\n\n~d 16:00     16:03     ~a16:08\n~d 시작      주문 −12  ~a취소 +3\n\n~w 100 ━━━━━━━┓\n~s            ┃\n~s            ┃\n~s            ┃         ~c┏━ 91 창고\n~w            ┗ 88 ━━━━━~h┻━ 88 판매\n\n~s──────────────────────────────────\n~c 창고    88 + 3 = 91개  [1]\n~h 판매    88 + 0 = 88개  [2]\n\n~w판매 재고에 취소 기록이 없습니다.\n~d지연과 누락 모두 가능합니다.\n~s──────────────────────────────────\n~c↗ 브라우저에서 자세히 보기"]}</script>
+<script>
+const $=s=>document.getElementById(s), mint='#52e4d2',hot='#ff986a',blue='#89b9ff',grey='#99afc7'
+const paths={
+ traffic:'M2 12h5l3-9 4 18 3-9h5',shield:'M12 2 3 6v6q0 6 9 10 9-4 9-10V6z M8 12l3 3 5-6',box:'M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5',
+ cli:'M3 5h18v14H3zM6 9l3 3-3 3M12 15h5',close:'M5 5l14 14M19 5 5 19',arrow:'M5 19 19 5M6 5h13v13',point:'M4 3l16 9-7 2-3 7z',globe:'M2 12a10 10 0 1 1 20 0 10 10 0 1 1-20 0M2 12h20M12 2q-9 10 0 20 9-10 0-20',
+ alb:'M10 2h4v4h-4zM2 17h4v4H2zM10 17h4v4h-4zM18 17h4v4h-4zM12 6v11M4 17v-6h16v6',
+ api:'M3 3h18v7H3zM3 14h18v7H3zM6 6.5h2M6 17.5h2M12 6.5h6M12 17.5h6',lock:'M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3M12 14v3',db:'M4 6a8 3 0 1 1 16 0 8 3 0 1 1-16 0v12a8 3 0 0 0 16 0V6M4 12a8 3 0 0 0 16 0'}
+const glyph=(key,x=0,y=0,size=24)=>'<svg class="symbol" x="'+x+'" y="'+y+'" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="'+paths[key]+'"/></svg>'
+$('cli').insertAdjacentHTML('afterbegin',glyph('cli'));$('close').innerHTML=glyph('close')
+$('hint').innerHTML=glyph('point')+'항목이나 시각을 선택하면 해당 근거를 확인할 수 있습니다.'
+const demos=[
+{tab:'트래픽',icon:'traffic',tag:'응답 지연',time:'14:20',title:'주문 API 요청 경로',heading:'ALB-B 경로의 응답 시간이 <em>4.82초</em>까지 늘었습니다',desc:'응답 시간은 모두 p95 기준입니다. 같은 시각 A와 C는 0.15초 이내였습니다. B에 연결된 주문 서버부터 확인하세요.',key:['정상','지연'],sel:2,
+steps:[['14:12','A 경로 응답 124ms',1],['14:16','B 경로 지연 시작',2],['14:20','주문 서버 B 응답 4.71초',5]],
+
+data:[
+['주문 요청','1,800','건/초','세 경로로 들어온 전체 요청','확인',mint,['세 경로에 초당 600건씩 유입됐습니다.','특정 경로에 요청이 몰리지는 않았습니다.'],'요청 집계','route    A     B     C\nrps     600   600   600',[1750,1780,1780,1790,1810,1790,1780,1790,1800]],
+...[128,4820,141,109,4710,120].map((v,i)=>{
+const server=i>=3,k=i%3,name=(server?'주문 서버 ':'ALB-')+'ABC'[k],bad=k===1
+return [name,v.toLocaleString('en-US'),'ms',(server?'서버 응답':'경로 전체')+' 시간 p95 · '+(bad?'14:12 대비 약 '+Math.round(v/(server?104:122))+'배':'평소 범위'),bad?'지연':'정상',bad?hot:mint,
+bad?(server?['응답 시간이 104ms에서 4,710ms로 늘었습니다.','서버 내부에서 어느 작업이 지연됐는지는 아직 알 수 없습니다.']:['주문 서버 B의 응답 시간도 같은 시점에 늘었습니다.','ALB 자체가 병목인지는 아직 확인되지 않았습니다.']):['같은 시간대 B 경로에서 나타난 급격한 지연은 없습니다.','분당 요청 36,000건을 기준으로 집계했습니다.'],
+server?'대상 서버 지표 [2]':'경로별 응답 지표 [1]','resource    '+name+'\nmetric      '+(server?'target_response':'end_to_end')+'\nstat        p95 · 1 min\n14:20 KST   '+v+' ms\nrequests    36,000',
+bad?(server?[104,110,102,121,540,1720,2980,4200,4710]:[122,128,126,138,580,1830,3100,4310,4820]):[v-4,v+3,v-11,v-3,v+1,v+3,v-2,v+2,v]]})]},
+{tab:'보안',icon:'shield',tag:'외부 노출',time:'09:42',title:'관리 서버 접근 경로',heading:'관리 서버의 SSH 포트가 <em>외부에 열려 있습니다</em>',desc:'보안 그룹이 모든 IPv4 주소의 접속을 허용합니다. 실제 로그인 여부는 확인되지 않았습니다.',key:['제한됨','노출','미확인'],sel:1,
+steps:[['09:32','보안 그룹 규칙 변경',1],['09:38','공인 IP 연결 확인',2],['09:42','DB 접근 제한 확인',3]],
+
+data:[
+['인터넷','0.0.0.0/0','','허용된 출발지 범위','외부',blue,['기존에는 사내 VPN 대역만 허용했습니다.','현재는 출발지 IP 제한이 없습니다.'],'수신 규칙 [1]','source    0.0.0.0/0\nprotocol  tcp\nport      22'],
+['sg-admin','22','번 포트','SSH · 모든 IPv4 주소 허용','노출',hot,['09:32에 사내 VPN 대역 제한이 해제됐습니다.','SSH 접근을 승인된 관리망으로 다시 제한할 필요가 있습니다.'],'보안 그룹 변경 기록 [1]','09:32 KST   sg-admin  /  inbound\nprotocol    TCP 22\nbefore      10.8.0.0/16\nafter       0.0.0.0/0\naction      ALLOW'],
+['관리 서버','미확인','','외부 로그인 성공 여부','미확인',grey,['공인 IP와 인터넷 경로가 있습니다.','인증 로그가 없어 접속 성공 여부를 판단할 수 없습니다.'],'자산 구성 [2]','resource    admin-01\npublic_ip   attached\ngroup       sg-admin\nauth_log    unavailable'],
+['주문 DB','내부 전용','','허용 대상 · 주문 앱','제한됨',mint,['TCP 5432는 주문 앱에서만 접근할 수 있습니다.','관리 서버는 허용 목록에 없습니다.'],'DB 보안 그룹 [3]','resource    orders-db\npublic_ip   none\nallow       sg-orders-app:5432'],
+['주문 앱','443','번 포트','서비스용 HTTPS','제한됨',mint,['외부에는 HTTPS만 허용합니다.','관리용 SSH 포트는 닫혀 있습니다.'],'앱 수신 규칙 [4]','resource    sg-orders-app\nallow       TCP 443\nadmin_ssh   closed']]},
+{tab:'재고 정합성',icon:'box',tag:'수량 불일치',time:'16:08',title:'취소 전후 재고 비교',heading:'취소된 <em>3개</em>가 판매 재고에 돌아오지 않았습니다',desc:'창고에는 91개가 있지만 판매 화면에는 88개로 보입니다. 두 수량은 부분 취소 직후부터 달라졌습니다.',key:['일치','불일치'],sel:2,
+steps:[['16:00','기초 재고 100개',0],['16:03','주문 12개 반영',1],['16:08','3개 부분 취소',2]],
+
+data:[
+['기초 재고','100','개','창고와 판매 수량이 같습니다.','일치',mint,['두 시스템의 시작 수량은 100개입니다.','같은 상품과 출고지를 비교했습니다.'],'기초 재고 [1]','16:00  SKU-1042\nWMS    100\nSHOP   100',[100,100]],
+['주문 반영','88','개','양쪽 모두 12개 차감','일치',mint,['주문 수량 12개를 양쪽에서 차감했습니다.','취소 전까지 재고 차이는 없습니다.'],'주문 이력 [1]','16:03  SKU-1042\nWMS    100 - 12 = 88\nSHOP   100 - 12 = 88',[88,88]],
+['부분 취소','−3','개','판매 재고가 창고보다 적습니다.','불일치',hot,['창고에는 취소된 3개가 돌아왔습니다.','판매 시스템에 취소 반영 기록이 없습니다. 처리 지연인지 누락인지는 미확인입니다.'],'취소 이력 [2]','16:08  SKU-1042\nWMS    88 + 3 = 91\nSHOP   88\nDELTA  88 - 91 = -3',[91,88]]]}
+]
+let mode=0,idx=2,small=matchMedia('(max-width:710px)')
+const txt=(x,y,s,c='',a='middle')=>'<text x="'+x+'" y="'+y+'" class="'+c+'" text-anchor="'+a+'">'+s+'</text>'
+function wire(path,color,dashed=false){
+return '<path class="wire" stroke-dasharray="'+(dashed?'6 6':'none')+'" style="color:'+color+'" d="'+path+'"/>'+(dashed?'':'<path class="wire pulse" style="color:'+color+'" d="'+path+'"/>')}
+function node(i,x,y,icon,value,w=190){
+let d=demos[mode].data[i],c=d[5],a=w/2
+return '<g class="node '+(c===hot?'hot':'')+'" data-id="'+i+'" tabindex="0" role="button" aria-label="'+d[0]+' '+value+'" style="color:'+c+'" transform="translate('+x+' '+y+')"><rect class="card" x="'+(-a)+'" y="-39" width="'+w+'" height="78" rx="12"/><path class="bracket" d="M'+(-a-4)+' -28v-8q0-7 7-7h9 M'+(a+4)+' 28v8q0 7-7 7h-9"/><circle cx="'+(31-a)+'" cy="0" r="19" fill="currentColor" fill-opacity=".09"/>'+glyph(icon,19-a,-12,24)+txt(59-a,-5,d[0],'name','start')+txt(59-a,19,value,'value','start')+'</g>'}
+function traffic(){
+let s='',mobile=small.matches
+if(mobile){
+s=node(0,205,56,'globe','1,800건/초')
+for(let i=0;i<3;i++){
+let x=72+133*i,c=i===1?hot:mint
+s+=wire('M205 97V113Q205 119 '+x+' 119V155',c)+wire('M'+x+' 235V305',c)
+for(let j=0;j<2;j++){let id=i+1+3*j,d=demos[0].data[id];s+='<g class="node '+(i===1?'hot':'')+'" tabindex="0" role="button" data-id="'+id+'" aria-label="'+d[0]+'" style="color:'+c+'" transform="translate('+x+' '+(195+j*150)+')"><rect class="card" x="-59" y="-39" width="118" height="78" rx="10"/>'+txt(0,-5,d[0],'name')+txt(0,20,d[1]+' ms','value')+'</g>'}
+}return s}
+s=txt(127,34,'유입량')+txt(420,34,'로드 밸런서  /  p95')+txt(708,34,'서버 응답  /  p95')
+for(let i=0;i<3;i++){
+let y=102+118*i,c=i===1?hot:mint
+s+=wire('M177 220 C262 220 238 '+y+' 321 '+y,c)+wire('M518 '+y+'H609',c)
+s+=node(i+1,420,y,'alb',demos[0].data[i+1][1]+' ms')+node(i+4,708,y,'api',demos[0].data[i+4][1]+' ms')
+}
+return s+'<g class="node" role="button" aria-label="주문 요청" data-id="0" tabindex="0" transform="translate(122 220)" style="color:'+mint+'"><circle r="76" stroke="currentColor" opacity=".12" fill="#164448"/><circle class="orbit" r="68" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="1 6" opacity=".55"/><circle r="59" class="card"/>'+glyph('globe',-14,-39,28)+txt(0,12,'1,800','name')+txt(0,34,'요청/초','value')+'</g>'}
+function security(){
+if(small.matches)return wire('M205 90V136M205 216V261',hot)+wire('M205 90H26V404H92',mint)+wire('M188 404H221',mint)+node(0,205,49,'globe','IPv4 전체')+node(1,205,176,'shield','TCP 22 허용')+node(2,205,300,'api','로그 미확인')+node(4,102,413,'lock','HTTPS',178)+node(3,306,413,'db','내부 전용',178)
+return '<rect x="252" y="41" width="559" height="338" rx="18" fill="#123440" fill-opacity=".32" stroke="#3b6576" stroke-dasharray="6 5"/>'+txt(125,76,'외부 네트워크','cap')+txt(393,76,'보안 경계','cap')+txt(676,76,'서비스 자산','cap')+
+wire('M121 209C212 209 194 144 292 144M494 144H575',hot)+wire('M121 213C212 213 194 307 292 307M494 307H575',mint)+wire('M676 185V266',grey,true)+
+'<circle cx="676" cy="225" r="12" fill="#182b3a" stroke="#97abbf"/><path d="M670 225h12" stroke="#d4e6fa" stroke-width="2"/>'+txt(706,229,'차단','cap','start')+
+node(0,121,211,'globe','IPv4 전체',180)+node(1,393,144,'shield','TCP 22 허용',200)+node(2,676,144,'api','로그 미확인',200)+node(4,393,307,'lock','HTTPS 허용',200)+node(3,676,307,'db','내부 전용',200)}
+function stock(){
+let m=small.matches,w=m?410:840,x=m?[84,205,326]:[181,426,671],s='',r=m?54:87
+s+=txt(x[0],52,'기초 재고','name')+txt(x[1],52,'주문 −12','name')+txt(x[2],52,'취소 +3','name')
+for(let i=0;i<2;i++){let y=i?289:139;s+=txt(m?34:37,y-(m?48:0),i?'판매':'창고','cap','start')+wire('M'+x[0]+' '+y+'H'+x[1],mint)+wire('M'+x[1]+' '+y+'H'+x[2],i?hot:mint)}
+x.forEach((a,i)=>{
+s+='<g data-id="'+i+'" role="button" tabindex="0" aria-label="'+demos[2].data[i][0]+'" class="node" transform="translate('+a+' 0)"><rect x="'+(-r)+'" width="'+(r*2)+'" y="96" height="236" fill="transparent"/>'+wire('M0 176V252',i===2?hot:mint,true)
+for(let j=0;j<2;j++){let y=j?289:139,c=j&&i===2?hot:mint
+s+='<g style="color:'+c+'"><rect x="'+(-r)+'" y="'+(y-36)+'" width="'+(r*2)+'" height="72" rx="11" class="card"/><text text-anchor="middle" y="'+(y+9)+'" style="font:600 27px Menlo,monospace;fill:currentColor">'+demos[2].data[i][9][j]+'</text></g>'}
+s+='<rect x="-36" y="200" width="72" height="28" rx="14" fill="'+(i===2?'#522d25':'#12383a')+'"/><text x="0" y="219" text-anchor="middle" style="fill:'+(i===2?hot:mint)+'">'+(i===2?'−3개':'일치')+'</text></g>'})
+return s+txt(w/2,380,'SKU-1042   /   판매 가능 수량 (개)','cap')}
+function draw(){
+let w=small.matches?410:840,h=small.matches&&mode===1?475:410
+$('canvas').innerHTML='<svg class="map" viewBox="0 0 '+w+' '+h+'" aria-label="'+demos[mode].title+'"><defs><filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>'+[traffic,security,stock][mode]()+'</svg>'
+document.querySelectorAll('.node').forEach(n=>{n.onclick=()=>{select(+n.dataset.id);if(small.matches) $("detail").scrollIntoView({block:"nearest"})};n.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();n.onclick()}}})
+select(idx)}
+function chart(d){
+const arr=d[9],c=d[5];let s=''
+if(mode===0){
+const max=Math.max(...arr)*1.1,pt=arr.map((v,i)=>[6+i*37,92-83*v/max])
+s='<defs><linearGradient id="area" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".32"/><stop offset="1" stop-color="currentColor" stop-opacity=".01"/></linearGradient></defs>'
+for(let j=0;j<4;j++)s+='<path d="M6 '+(11+j*27)+'H302" stroke="#2b4051" stroke-dasharray="3 4"/>'
+let path='M'+pt.join(' L')
+s+='<path d="'+path+'L302 92H6Z" fill="url(#area)"/><path d="'+path+'" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/>'
+pt.forEach(([x,y],i)=>s+='<circle cx="'+x+'" cy="'+y+'" r="'+(i===8?4.5:2.8)+'" fill="currentColor"><title>14:'+(12+i)+'  '+arr[i]+' '+d[2]+'</title></circle>')
+s+=txt(6,113,'14:12','','start')+txt(154,113,'14:16')+txt(302,113,'14:20','','end')
+}else if(mode===2){
+arr.forEach((v,i)=>{let y=i*58+18;s+=txt(3,y,i?'판매':'창고','','start')+txt(302,y,v+'개','','end')+'<rect x="3" y="'+(y+10)+'" width="300" height="12" fill="#1b3041" rx="4"/><rect x="3" y="'+(y+10)+'" width="'+(v*3)+'" height="12" fill="'+(i?c:mint)+'" rx="4"/>'})
+}else{
+let rows=[[['출발지','모든 IPv4'],['대상','sg-admin']],[['변경 전','사내 VPN'],['변경 후','0.0.0.0/0']],[['공인 IP','연결됨'],['인증 로그','미확인']],[['허용 포트','5432'],['출발지','sg-orders-app']],[['외부 접속','HTTPS'],['관리용 SSH','차단']]][idx]
+rows.forEach(([a,b],i)=>{let y=6+i*55;s+='<rect x="1" y="'+y+'" width="304" height="45" rx="8" fill="#112636"/>'+txt(14,y+28,a,'','start')+'<text x="292" y="'+(y+28)+'" text-anchor="end" style="font-size:14px;fill:'+(i?c:'#d4e4f2')+'">'+b+'</text>'})}
+return '<svg class="chart" viewBox="0 0 308 118" style="color:'+c+'" role="img" aria-label="'+(mode===0?'최근 8분간 추이':mode===1?'접근 범위':'창고와 판매 수량 비교')+'">'+s+'</svg>'}
+function select(i){
+idx=i;let d=demos[mode].data[i]
+document.querySelectorAll('[data-id]').forEach(n=>{let a=+n.dataset.id===i;n.classList.toggle('active',a);n.setAttribute('aria-pressed',a)})
+$('detail').style.setProperty('--c',d[5])
+$('detail').innerHTML='<div class="row"><h2>선택한 항목</h2><span class="status"><i class="dot"></i>'+d[4]+'</span></div><div class="metric"><h3 class="selected">'+d[0]+'</h3><div class="hero">'+d[1]+'<small>'+d[2]+'</small></div><p class="muted">'+d[3]+'</p></div>'+chart(d)+'<div class="info"><h3>확인한 내용</h3><ul>'+d[6].map(a=>'<li>'+a+'</li>').join('')+'</ul></div><button id="source" class="link">근거 기록 보기'+glyph('arrow')+'</button>'
+$('source').onclick=()=>modal(d[7],'<p>'+d[0]+' · 예시 기록</p><pre>'+d[8]+'</pre>')}
+function modal(t,v){$('dt').textContent=t;$('body').innerHTML=v;$('dialog').showModal()}
+$('close').onclick=()=>$('dialog').close()
+$('dialog').onclick=e=>{if(e.target===$('dialog')&&e.clientX<$('dialog').getBoundingClientRect().left)$('dialog').close()}
+const pixels=JSON.parse($('pixel-frames').textContent)
+let version=location.hash.startsWith("#draft-")?"draft":"current"
+function renderPixel(){
+ const previous=version==='previous'
+ const compact=!previous && $('screen').clientWidth<490
+ const group=previous?'previous':compact?'compact':'frames'
+ for(const b of document.querySelectorAll('#versions button'))b.setAttribute('aria-pressed',b.dataset.version===version)
+ $('dt').textContent=version==='draft'?'Slack 초안 미리보기':'CLI 미리보기'
+ $('screen').hidden=version==='draft'
+ $('draft').hidden=version!=='draft'
+ if(version==='draft'){
+   const {lead,chart,action,sections}=pixels.drafts[mode]
+   const message=$('draft')
+   message.replaceChildren()
+   function append(tag,body,parent=message){
+     const element=document.createElement(tag)
+     element.textContent=body
+     parent.appendChild(element)
+     return element
+   }
+   append('div','안녕하세요, 확인한 내용 안내드립니다.')
+   append('strong',lead)
+   const next=append('p','')
+   append('b',action[0],next)
+   next.append(action[1])
+   append('pre',chart)
+   for(const [heading,points] of sections){
+     append('b',heading).className='topic'
+     if(points.length===1){append('p',points[0]);continue}
+     const list=append('ul','')
+     for(const point of points)append('li',point,list)
+   }
+   append('strong','✦ dougle')
+   return
+ }
+
+ const pre=$('pixel')
+ pre.dataset.size=compact?"compact":"wide";pre.replaceChildren()
+ for(const part of pixels[group][mode].split(/(?=~[a-z])/)){
+  const span=document.createElement('span')
+  span.style.color=pixels.palette[part[1]]
+  if(!/[─-╿▁-▟]/.test(part)&&(part[1]==='w'||part[1]==='h'||part[1]==='c'))span.style.fontWeight='600'
+  for(const ch of part.slice(2)){
+   if(!/[⠀-⣿]/u.test(ch)){span.append(ch);continue}
+   const cell=document.createElement('span')
+   cell.style.cssText='display:inline-block;width:1ch;vertical-align:top'
+   cell.textContent=ch
+   span.appendChild(cell)
+  }
+  if(span.textContent.startsWith('↗')){span.role='link';span.tabIndex=0;span.style.cursor='pointer';span.onclick=()=>$('dialog').close();span.onkeydown=e=>{if(e.key==='Enter')span.click()}};pre.appendChild(span)
+ }
+ document.querySelectorAll('#pixel-nav button').forEach((el,i)=>el.setAttribute('aria-pressed',mode===i))
+ fitPixel()
+}
+function fitPixel(){
+ const paper=$('screen')
+ if(!paper)return
+ const pre=$('pixel')
+ const scale=Math.min(1,paper.clientWidth/pre.offsetWidth)
+ pre.style.transform='scale('+scale+')'
+ paper.style.height=Math.ceil(pre.offsetHeight*scale)+'px'
+}
+window.addEventListener('resize',()=>{if($('pixel') && $('dialog').open)renderPixel()})
+$('cli').onclick=()=>{
+ modal('CLI 미리보기','<nav id="pixel-nav" aria-label="터미널 예시">'+demos.map(d=>'<button>'+glyph(d.icon)+d.tab+'</button>').join('')+'</nav><div id="versions" role="group" aria-label="화면 비교"><button data-version="previous">이전 CLI</button><button data-version="current">새 CLI</button><button data-version="draft">Slack 초안</button></div><section id="draft" hidden></section><div id="screen"><pre id="pixel"></pre></div>')
+ for(const b of document.querySelectorAll('#versions button'))b.onclick=()=>{version=b.dataset.version;renderPixel()}
+ document.querySelectorAll('#pixel-nav button').forEach((el,i)=>el.onclick=()=>{show(i);renderPixel()})
+
+ renderPixel()
+}
+$('dialog').addEventListener('close',()=>{
+ if($('pixel')){history.replaceState(null,'','#'+demos[mode].icon);$('body').replaceChildren()}
+})
+function show(i){
+mode=i;let d=demos[i];idx=d.sel
+document.querySelectorAll('nav button').forEach((n,j)=>n.setAttribute('aria-pressed',i===j))
+$('head').innerHTML='<div class="eyebrow"><span class="pill"><i class="dot"></i>'+d.tag+'</span><span class="divider"></span>INC–0'+(41+i)+'<span class="divider"></span>'+d.time+' KST</div><h1>'+d.heading+'</h1><p class="desc">'+d.desc+'</p>'
+$('title').textContent=d.title
+$('key').innerHTML=d.key.map((k,j)=>'<span><i class="dot" style="color:'+[mint,hot,grey][j]+'"></i>'+k+'</span>').join('')
+$('steps').innerHTML=d.steps.map(([t,v,id])=>'<button data-id="'+id+'"><time><i class="dot"></i>'+t+'</time>'+v+'</button>').join('')
+document.querySelectorAll('#steps button').forEach(b=>b.onclick=()=>select(+b.dataset.id))
+draw()}
+$('nav').innerHTML=demos.map(d=>'<button>'+glyph(d.icon)+d.tab+'</button>').join('')
+document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>{history.replaceState(null,'','#'+demos[i].icon);show(i)})
+small.addEventListener('change',draw)
+show(Math.max(0,demos.findIndex(d=>d.icon===location.hash.slice(1).replace(/^(cli|draft)-/,''))))
+if(/^#(cli|draft)/.test(location.hash))$('cli').click()
+</script></body></html>

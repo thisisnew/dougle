@@ -314,7 +314,7 @@ if "상호작용" in prompt:
 if "제한시간" in prompt:
     answer = ask("item/tool/requestUserInput", questions=[{"id": "timeout", "question": "답해 주세요."}])
     assert answer["result"]["answers"] == {}
-if "취소" in prompt:
+if "제한시간 취소" in prompt:
     ask("item/commandExecution/requestApproval", command="echo cancelled", cwd=config["cwd"])
 answer = "Codex 답변"
 if "SIGNED_TEST" in prompt or ("GUI가 지정한 곳" in prompt and "서명 없음" not in prompt):
@@ -1712,6 +1712,24 @@ def test_greeting_is_read_from_the_shared_format(tmp_path, monkeypatch):
     # A missing greeting rule only drops the greeting; the answer still goes out.
     local.write_text(original.replace("- 첫 줄은", "- 누락"))
     assert reply.plain_answer(raw)[0] == "가능합니다.\n\n**✦ dougle**"
+
+
+def test_conclusion_action_and_chart_precede_evidence_and_one_signature():
+    chart = ["  16:03     16:08", "       ┏━ 91  창고", "88 ━━━━┻━ 88  판매"]
+    packet = dict(conclusion="재고가 3개 적습니다.", action="취소 요청을 먼저 확인해 주세요.",
+                  chart=chart, sections=[dict(type="bullets", items=["처리 중이면 기다려 주세요.", "실패하면 기록을 확인해 주세요."])])
+    text, review = reply.plain_answer(json.dumps(packet))
+    assert not review
+    assert text.startswith("안녕하세요, 확인한 내용 안내드립니다.\n" + packet["conclusion"] + "\n" + packet["action"] + "\n\n```\n" + "\n".join(chart))
+    assert text.endswith("```\n\n- 처리 중이면 기다려 주세요.\n- 실패하면 기록을 확인해 주세요.\n\n**✦ dougle**")
+    assert reply.plain_answer(text) == (text, False)
+    repeated = "안녕하세요, 확인한 내용 안내드립니다. " + packet["conclusion"]
+    assert reply.plain_answer(json.dumps(dict(packet, conclusion=repeated))) == (text, False)
+    for bad in [None, [1, 2], ["a", "```"], ["a", "http://127.0.0.1/#token"], ["a", "✦ dougle"],
+                ["a", "\x1b[32m"], ["a", "a\nb"], ["a", "b"] * 8]:
+        plain, _ = reply.plain_answer(json.dumps(dict(packet, chart=bad)))
+        assert plain == text.replace("```\n" + "\n".join(chart) + "\n```\n\n", "")
+    assert reply.plain_answer('{"conclusion":"가능합니다."}') == ("안녕하세요, 확인한 내용 안내드립니다.\n가능합니다.\n\n**✦ dougle**", False)
 
 
 def test_empty_sections_are_optional_and_legacy_sections_still_match():

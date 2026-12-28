@@ -2,7 +2,7 @@ import { scene, views, states, shareCounts } from './scene.mjs'
 export { scene }
 
 const colors = { ok: '#65e5dc', alert: '#ff8969', suspect: '#ffcf76', unknown: '#a2b7cc' }
-const fmt = n => n.toLocaleString('ko-KR', { maximumFractionDigits: 6 })
+const fmt = n => n.toLocaleString('ko-KR', { maximumSignificantDigits: 17 })
 const short = (s, n) => [...s].length > n ? [...s].slice(0, n - 1).join('') + '…' : s
 const ink = item => colors[item.status]
 
@@ -139,6 +139,43 @@ function timeline(stage, data) {
   if (data.items.some(i => i.expected != null)) stage.append(html('small', '━ 기록　┄ 예상 (' + data.unit + ')'))
 }
 
+function statusList(stage, data) {
+  for (const item of data.items) {
+    const row = button('', null, 'statusRow')
+    row.dataset.id = item.id
+    row.style.setProperty('--ink', ink(item))
+    row.append(html('span', item.name), html('b', states[item.status]))
+    if (item.value != null) row.append(html('strong', fmt(item.value) + ' ' + data.unit))
+    stage.append(row)
+  }
+}
+
+// Render actual, equally spaced samples only. Keep the exact values accessible without hover.
+function trend(item, times, unit) {
+  const box = html('div', '', 'trend')
+  const series = item.series
+  const peak = Math.max(...series) || 1
+  const canvas = graph(box, 224, 90)
+  canvas.style.minWidth = '0'
+  canvas.setAttribute('aria-label', item.name + ' 변화 추이')
+  const xy = series.map((v, i) => [5 + i * 214 / (series.length - 1), 81 - 74 * (v / peak)])
+  const line = 'M' + xy.map(pair => pair.join(',')).join('L')
+  const color = ink(item)
+  for (const y of [7, 44, 81]) svg(canvas, 'path', { d: 'M5 ' + y + 'h214', stroke: '#375064', 'stroke-dasharray': '3 4' })
+  svg(canvas, 'path', { d: line + 'V81H5Z', fill: color, opacity: .12 })
+  svg(canvas, 'path', { d: line, fill: 'none', stroke: color, 'stroke-width': 2 })
+  const readout = html('small', times[0] + '  →  ' + times.at(-1))
+  const reset = readout.textContent
+  xy.forEach(([cx, cy], i) => {
+    const label = times[i] + ' · ' + fmt(series[i]) + ' ' + unit
+    const dot = svg(canvas, 'circle', { cx, cy, r: 3.5, fill: color, tabindex: 0, 'aria-label': label })
+    dot.onfocus = dot.onmouseenter = () => { readout.textContent = label }
+    dot.onblur = dot.onmouseleave = () => { readout.textContent = reset }
+  })
+  box.append(readout)
+  return box
+}
+
 function compare(stage, data) {
   const extent = Math.max(...data.items.flatMap(i => [Math.abs(i.value ?? 0), Math.abs(i.expected ?? 0)])) || 1
   const negative = data.items.some(i => i.value < 0 || i.expected < 0)
@@ -241,10 +278,12 @@ export function mount(host, css) {
     s.style.color = ink(item)
     aside.replaceChildren(s, html('h3', item.name))
     if (item.value != null) aside.append(html('strong', fmt(item.value) + ' ' + data.unit))
+    if (item.series) aside.append(trend(item, data.times, data.unit))
     const facts = []
     if (item.rate != null) facts.push('초당 요청 ' + fmt(item.rate) + '건')
     if (item.expected != null) {
-      const diff = item.value - item.expected
+      const delta = item.value - item.expected
+      const diff = Number.isInteger(delta) ? delta : Number(delta.toPrecision(15))
       const suffix = data.unit === '개' || data.unit === '건' ? data.unit : ' ' + data.unit
       facts.push('예상 ' + fmt(item.expected) + suffix)
       facts.push(diff === 0 ? '예상과 일치' : '예상보다 ' + fmt(Math.abs(diff)) + suffix + (diff < 0 ? ' 적음' : ' 많음'))
@@ -273,10 +312,10 @@ export function mount(host, css) {
     sub.replaceChildren(points(data.summary))
     mode.textContent = views[data.view] + '  /  ' + data.time
     stage.replaceChildren()
-    const draw = data.view === 'timeline' ? timeline : data.view === 'compare' ? compare : network
+    const draw = ({ timeline, compare, status: statusList })[data.view] ?? network
     draw(stage, data)
     motion.hidden = draw !== network || !stage.querySelector('.packet')
-    if (!paused && draw !== compare) stage.firstElementChild.classList.add('enter')
+    if (!paused && (draw === network || draw === timeline)) stage.firstElementChild.classList.add('enter')
     select(manual ? chosen : data.focus, manual, !manual)
   }
 }

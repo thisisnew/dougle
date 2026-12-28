@@ -53,3 +53,8 @@ aside .primary{text-align:center;font-weight:600}
 .node .stack .plate{fill:#102b3c}
 .node[aria-pressed=true] .stack .plate:not(:last-child){filter:none;stroke-width:1.5}
 .node[aria-pressed=true] .stack{transform:perspective(460px) rotateX(15deg) scale(1.04)}
+
+.statusRow{display:flex;gap:12px;align-items:center;flex-wrap:wrap;width:100%;text-align:left;margin:8px 0;padding:15px;border-left:4px solid var(--ink)}
+.statusRow span{margin-right:auto}.statusRow b{color:var(--ink)}
+.trend{padding:10px;background:#081524;border-radius:8px;text-align:center}
+.trend circle:focus,.trend circle:hover{stroke:white;stroke-width:2}

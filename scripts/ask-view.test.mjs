@@ -129,12 +129,12 @@ for (const host of ['claude','codex']) test('CLI helper under a synthetic ' + ho
 })
 test('CLI compares measurements without sending private links or detailed evidence', () => {
   const data = { ...sample, items: [
-    { ...sample.items[0], name: 'ALB A', value: 120 },
+    { ...sample.items[0], name: 'ALB A', value: 120, rate: 600 },
     { ...sample.items[0], id: 'b', name: 'ALB B', status: 'alert', value: 4820,
       sourceUrl: 'https://github.com/team/repo/issues/1' },
   ] }
   const preview = terminalPreview(scene(data))
-  assert.match(preview, /ALB A.*120 ms/)
+  assert.match(preview, /ALB A.*600 요청\/초.*120 ms/)
   assert.match(preview, /ALB B.*█{10}.*4,820 ms/)
   assert.doesNotMatch(preview, /internal trace|https:|sourceUrl/)
   assert.doesNotMatch(terminalPreview(scene({...data, items: data.items.map(i=>({...i,value:0}))})), /█/)
@@ -167,4 +167,76 @@ test('CLI bounds long lists, keeps the focus and distinguishes zero from missing
   assert.match(preview,/경로 9.*9 ms/)
   assert.match(preview,/외 6개/)
   assert.ok(preview.split('\n').length<=5)
+})
+
+test('missing relationships stay unknown and comparable observations keep their scale', () => {
+  const row = { ...sample.items[0], status: 'unknown', value: undefined }
+  for (const view of ['flow', 'impact', 'layers', 'timeline', 'compare', 'status']) {
+    const result = scene({ ...sample, view, items: [row] })
+    assert.equal(result.view, 'status')
+    assert.deepEqual(scene(result), result)
+    assert.match(terminalPreview(result), /^\[미확인\] private service$/)
+  }
+  const items = [0.00014, -0.0002].map((value, i) => ({ ...sample.items[0], id: 'a' + i, value }))
+  const result = scene({ ...sample, items })
+  assert.equal(result.view, 'compare')
+  const text = terminalPreview(result)
+  assert.match(text, /0\.00014 ms.*\n.*-0\.0002 ms/)
+  assert.doesNotMatch(text, /█/)
+})
+
+test('only complete, evenly spaced samples ending at the observation yield a trend', () => {
+  const times = ['14:18', '14:19', '14:20']
+  const input = (t, series) => scene({ ...sample, times: t, items: [{ ...sample.items[0], series }] })
+  const result = input(times, [0, 30, 12])
+  assert.deepEqual(scene(result), result)
+  assert.match(terminalPreview(result), /14:18 0 ms → 14:20 12 ms\n.*█/)
+  assert.match(terminalPreview(result), /최대 30 ms/)
+  assert.doesNotMatch(terminalPreview(result), /internal trace|https:/)
+  for (const invalid of [[0, 12], [1, null, 12], [-1, 0, 12], [1, 3, 13], [2, Infinity, 12]]) {
+    assert.deepEqual(input(times, invalid), scene(sample))
+  }
+  for (const invalid of [null, ['14:18','14:18','14:20'], ['14:18','14:19','14:21'], ['23:58','23:59','24:00']]) {
+    assert.deepEqual(input(invalid, [1, 3, 12]), scene(sample))
+  }
+})
+
+test('Perl fallback under a native CLI serves one read-only snapshot and expires with the owner', { timeout: 25000 }, async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'dougle-native-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const host = join(dir, 'codex')
+  // macOS refuses to launch a relocated copy of the system shell.
+  execFileSync('/bin/cp', [process.execPath, host])
+  const proc = spawn(host, ['-e', `
+    const child = require('node:child_process').spawn('perl', ['skills/dougle-ask/assets/snapshot.pl'],
+      { stdio: ['pipe', 'inherit', 'inherit'] })
+    child.stdin.end(JSON.stringify(${JSON.stringify(sample)}))
+    child.once('exit', code => { if (code !== 0) process.exit(1) })
+    process.stdin.resume()
+  `])
+  t.after(() => proc.kill())
+  const exited = once(proc, 'exit')
+  let diagnostic = ''
+  proc.stderr.on('data', chunk => { diagnostic += chunk })
+  const result = await Promise.race([once(proc.stdout, 'data'), exited.then(() => null), wait(15000, null, { ref: false })])
+  assert.ok(result, diagnostic || 'missing fallback link')
+  const { link } = JSON.parse(String(result[0]))
+  const { origin, hash } = new URL(link)
+  const headers = { Authorization: 'Bearer ' + hash.slice(1) }
+  const shell = await fetch(link)
+  assert.equal(shell.headers.get('cache-control'), 'no-store')
+  assert.doesNotMatch(await shell.text(), /private service/)
+  for (const resource of ['client.mjs', 'view.mjs', 'view.css', 'scene.mjs']) {
+    assert.equal((await fetch(origin + '/' + resource)).status, 200)
+  }
+  assert.equal((await fetch(origin + '/stream')).status, 403)
+  assert.equal((await fetch(origin + '/stream', { headers: { ...headers, Origin: 'https://example.org' } })).status, 403)
+  assert.equal((await fetch(origin + '/update', { method: 'POST', headers })).status, 403)
+  const stream = await fetch(origin + '/stream', { headers })
+  const reader = stream.body.pipeThrough(new TextDecoderStream()).getReader()
+  assert.deepEqual(JSON.parse((await reader.read()).value.slice(6)), sample)
+  proc.stdin.end('done\n')
+  await exited
+  await wait(1100)
+  await assert.rejects(fetch(link))
 })

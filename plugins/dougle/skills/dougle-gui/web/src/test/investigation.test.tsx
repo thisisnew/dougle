@@ -74,3 +74,19 @@ it('requires a fresh image approval when a signed message changes', async () => 
   fireEvent.change(document.querySelector('textarea[name=text]')!, { target: { value: '수정\n**✦ dougle**' } });
   expect(send.disabled).toBe(true);
 });
+
+it('shows exact measured values on focus and removes stale trends on updates', () => {
+  const view: AskView = {};
+  acceptView(view, { ...data, times: ['14:58', '14:59', '15:00'], items: [{ ...data.items[0], series: [2, 20, 15] }] });
+  const ui = render(<Investigation view={view} />);
+  const open = screen.getByRole('button');
+  fireEvent.click(open);
+  const root = open.nextElementSibling!.shadowRoot!;
+  const dots = root.querySelectorAll('.trend circle');
+  expect(dots).toHaveLength(3);
+  fireEvent.focus(dots[1]);
+  expect(root.querySelector('.trend small')?.textContent).toBe('14:59 · 20 ms');
+  acceptView(view, data);
+  ui.rerender(<Investigation view={view} />);
+  expect(root.querySelector('.trend')).toBeNull();
+});

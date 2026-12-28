@@ -353,7 +353,7 @@ GUI_INVESTIGATION_NOTE = (
     "\n이번 조사는 dougle-ask의 일반 답변 기준(Concise defaults and source-output contract)에 따라 "
     "근거와 출처를 표시하세요."
 )
-GUI_VIEW_NOTE = "\nDOUGLE_GUI_VIEW: 시각화가 유용하면 dougle-ask의 visualization.md GUI 형식을 사용하세요. 시각화용 session.mjs는 실행하지 마세요."
+GUI_VIEW_NOTE = "\nDOUGLE_GUI_VIEW: 장애·지연·보안·데이터 불일치·변경 영향 조사와 시각화 요청에는 반드시 dougle-ask의 visualization.md GUI 형식을 사용하세요. 근거가 부족하면 미확인 항목을 표시하세요. 단순 문의는 제외합니다. 시각화용 session.mjs는 실행하지 마세요."
 VIEW_PREFIX = "@@dougle-view "
 
 

@@ -1,7 +1,7 @@
 // Shared by the session helper and the GUI. No templates, markup or commands from the model.
 export const views = {
   flow: '요청 경로', impact: '영향 범위', timeline: '변화 추이',
-  compare: '항목 비교', layers: '구성 계층',
+  compare: '항목 비교', layers: '구성 계층', status: '상태 요약',
 }
 export const states = { ok: '확인', alert: '이상', suspect: '추정', unknown: '미확인' }
 
@@ -58,8 +58,16 @@ function evidenceURL(value) {
   } catch { /* invalid URL or malformed escapes */ }
 }
 
+const minute = t => Number(t.slice(0, 2)) * 60 + Number(t.slice(3))
+
 export function scene(input) {
   requireField(input && Array.isArray(input.items) && input.items.length > 0 && input.items.length <= 24)
+  // Trends are optional. A malformed series must not hide a valid point measurement.
+  const times = input.times
+  const hasTimes = Array.isArray(times) && times.length >= 2 && times.length <= 24 &&
+    times.every(t => typeof t === 'string' && /^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(t)) &&
+    times.every((t, i) => !i || (t > times[i - 1] &&
+      (i === 1 || minute(t) - minute(times[i - 1]) === minute(times[1]) - minute(times[0]))))
   const ids = new Set()
   const items = input.items.map(row => {
     const id = text(row?.id, 24)
@@ -79,17 +87,27 @@ export function scene(input) {
     }
     requireField(item.expected == null || item.value != null)
     requireField(item.rate == null || from.length <= 1)
+    if (hasTimes && Array.isArray(row.series) && row.series.length === times.length &&
+        row.series.at(-1) === item.value && row.series.every(n => Number.isFinite(n) && n >= 0 && n <= Number.MAX_SAFE_INTEGER)) {
+      item.series = row.series.slice()
+    }
     return item
   })
-  const view = text(input.view, 16)
+  let view = text(input.view, 16)
   requireField(Object.hasOwn(views, view))
   const numeric = items.some(row => row.value != null)
-  if (view === 'timeline') requireField(numeric)
+  const comparable = items.filter(i => i.value != null).length >= 2 || items.some(i => i.expected != null)
+  if (['flow','impact','layers'].includes(view) && !items.some(i => i.from.length)) {
+    view = comparable ? 'compare' : 'status'
+  }
+  if ((view === 'compare' && !comparable) || (view === 'timeline' && (!numeric || items.length < 2))) {
+    view = 'status'
+  }
   const unit = numeric ? text(input.unit, 14) : ''
   if (input.focus != null) requireField(ids.has(input.focus))
   const focus = input.focus ?? items.find(i => i.status === 'alert')?.id ?? items[0].id
   return { title: text(input.title, 90), summary: prose(input.summary, 340), time: text(input.time, 60),
-    view, unit, focus, items }
+    view, unit, focus, items, ...(items.some(i => i.series) ? { times: times.slice() } : {}) }
 }
 
 // Only closed vocabulary and counts go into a shareable image. No model strings, identifiers or URLs.

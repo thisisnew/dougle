@@ -42,11 +42,14 @@ FAILED = "질문자용 답변을 작성하지 못했습니다."
 INSTRUCTION = """
 [DOUGLE_GUI_REPLY_V1]
 이번 실행의 최종 문안은 GUI가 아래 구조로 배치합니다. 모델의 최종 출력은 아래 구조의 JSON 객체 하나입니다.
-{"conclusion":"결론","sections":[{"title":"대상별 조건","type":"bullets","items":["조건"]},{"title":"처리 순서","type":"numbered","items":["단계"]},{"title":"예외","type":"paragraph","body":"예외 사항"}]}
+{"conclusion":"결론","action":"지금 할 일","chart":["공유용 그래프 첫 줄","다음 줄"],"sections":[{"title":"대상별 조건","type":"bullets","items":["조건"]},{"title":"처리 순서","type":"numbered","items":["단계"]},{"title":"예외","type":"paragraph","body":"예외 사항"}]}
 조사한 결과를 빠짐없이 그대로 담으세요. conclusion은 필수입니다. 짧은 답은 conclusion만 쓰세요.
 sections는 필요한 섹션을 표시할 순서대로 담는 배열입니다. 예시의 개수·순서·제목에 맞출 필요는 없습니다.
 bullets와 numbered에는 문자열 배열 items를, paragraph에는 문자열 body를 쓰세요.
 인사, 불릿, 번호, 서명은 GUI가 붙이므로 값에 쓰지 마세요.
+조치가 있으면 action에 먼저 할 일을 담고, sections에 판단 근거와 상태별 대응을 담으세요. 독립된 사실과 조건은 bullets로 나누세요.
+장애·영향 분석에서 공개 가능한 수치나 경로가 있으면 chart에 고정폭 그래프 한 개를 줄 단위 문자열 배열로 넣으세요. 공백은 보존하고 백틱·링크·제어문자·내부 식별자는 넣지 마세요. action과 chart는 필요 없으면 생략하세요.
+그래프에만 필수 사실을 남기지 마세요. 작성 후 근거와 대조하고 중요한 조건과 예외가 빠졌으면 보완하세요.
 확인이 더 필요한 항목은 마지막 ‘확인이 필요한 부분’ 섹션에 모으세요.
 """
 
@@ -148,6 +151,22 @@ def _unsigned(text: str) -> str:
     return re.sub(r"\*{0,2}✦\s*dougle\*{0,2}", "", "\n".join(lines), flags=re.I).replace("✦", "").strip()
 
 
+def _chart(value) -> str:
+    """Render only a small, explicitly authored public chart. Never export a private scene."""
+    if not isinstance(value, list) or not 2 <= len(value) <= 12:
+        return ""
+    lines = []
+    for row in value:
+        if not isinstance(row, str) or not row.isprintable() or len(row) > 64:
+            return ""
+        if re.search(r"`|✦|[<>]|://|@@dougle-view|localhost|127\.0\.0\.1|www\.|~{3}", row, re.I):
+            return ""
+        lines.append(row.rstrip())
+    if sum(bool(line) for line in lines) < 2:
+        return ""
+    return "```\n" + "\n".join(lines) + "\n```"
+
+
 def plain_answer(raw) -> tuple[str, bool]:
     """Render the investigation as written. Nothing is checked, rejected, repaired or replaced.
 
@@ -157,7 +176,10 @@ def plain_answer(raw) -> tuple[str, bool]:
     sections = []  # [title, lines]
     if data is None:
         body = PROGRESS_LINE.sub("", raw if isinstance(raw, str) else "")
-        body = re.sub(r"^\s*```[\w-]*[ \t]*$", "", body, flags=re.MULTILINE)
+        # Strip only a wrapper around the entire answer. Preserve inline chart fences.
+        wrapper = re.fullmatch(r"```(?:markdown|md|plaintext|text)?[ \t]*\n(.+?)\n```", body.strip(), re.S)
+        if wrapper and "```" not in wrapper[1]:
+            body = wrapper[1]
         parts = [re.sub(r"\n{3,}", "\n\n", _unsigned(body))] if _unsigned(body) else []
         review = CONFIRMATION_TITLE in body
     else:
@@ -166,6 +188,8 @@ def plain_answer(raw) -> tuple[str, bool]:
         except ValueError:
             greeting = ""
         conclusion = _plain(data.get("conclusion")) or (UNSURE if data.get("unavailable") is True else "")
+        if greeting and conclusion.startswith(greeting):
+            conclusion = conclusion[len(greeting):].lstrip()
         review = data.get("unavailable") is True
         raw_sections = data.get("sections")
         if not isinstance(raw_sections, list):
@@ -189,7 +213,13 @@ def plain_answer(raw) -> tuple[str, bool]:
                 lines = [_wrap(item, f"{index}. " if style == "numbered" else "- ") for index, item in enumerate(values, 1)]
             if title or lines:
                 sections.append([title, lines])
-        parts = [_unsigned("\n".join(part for part in (greeting, _wrap(conclusion) if conclusion else "") if part))]
+        action = _unsigned(_plain(data.get("action")))
+        opening = [greeting] if greeting else []
+        if conclusion:
+            opening.append(_unsigned(_wrap(conclusion)))
+        if action and action not in opening:
+            opening.append(_wrap(action))
+        parts = ["\n".join(opening), _chart(data.get("chart"))]
     review = review or any(title == CONFIRMATION_TITLE for title, _ in sections)
     for title, lines in sections:
         block = _unsigned("\n".join([f"**{title}**", *lines] if title else lines))

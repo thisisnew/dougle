@@ -154,7 +154,7 @@ function inspect(pid) {
 }
 
 // Sent to the interactive host for its visible reply, never to the browser or Slack.
-export function terminalPreview({ items, focus, unit, view }) {
+export function terminalPreview({ items, focus, unit, view, times }) {
   const priority = [items.find(i => i.id === focus), ...items.filter(i => i.status === 'alert')]
   if (view === 'timeline') priority.push(items[0], items.at(-1))
   priority.push(...items.filter(i => i.status !== 'ok'), ...items)
@@ -180,19 +180,39 @@ export function terminalPreview({ items, focus, unit, view }) {
   })
   const width = s => [...s].reduce((sum, c) => sum + (c.codePointAt(0) > 255 ? 2 : 1), 0)
   const pad = Math.min(24, Math.max(...labels.map(width)))
-  const lines = rows.map(({ value, expected, rate }, index) => {
+  const trendPeak = Math.max(0, ...rows.flatMap(i => i.series ?? []))
+  const lines = rows.map(({ value, expected, rate, series }, index) => {
     const label = labels[index]
     const prefix = label + ' '.repeat(Math.max(0, pad - width(label)) + 2)
     if (value == null) return rate == null ? label : prefix + number(rate) + ' 요청/초'
-    if (expected != null) return prefix + '기대 ' + measure(expected) + ' → 실제 ' + measure(value)
+    const load = rate == null ? '' : number(rate) + ' 요청/초  '
+    if (expected != null) return prefix + load + '기대 ' + measure(expected) + ' → 실제 ' + measure(value)
     let bar = ''
-    if (bars) {
-      const count = Math.round(value / peak * 10)
-      bar = (value > 0 && !count ? '▏' : '█'.repeat(count)).padEnd(10, '·') + '  '
+    if (series) {
+      // All sparklines in the table use the same zero baseline and maximum.
+      bar = series.map(n => n === 0 ? '·' : '▁▂▃▄▅▆▇█'[Math.round(n / trendPeak * 7)]).join('') + '  '
+    } else if (bars && !times) {
+      const eighths = Math.max(value > 0 ? 1 : 0, Math.round(value / peak * 80))
+      bar = ('█'.repeat(Math.floor(eighths / 8)) + ' ▏▎▍▌▋▊▉'[eighths % 8].trim()).padEnd(10, '·') + '  '
     }
-    return prefix + bar + measure(value)
+    return prefix + load + bar + measure(value)
   })
   if (items.length > rows.length) lines.push('외 ' + (items.length - rows.length) + '개 항목')
+  const selected = rows.find(i => i.id === focus && i.series) ?? rows.find(i => i.series)
+  if (times && selected) {
+    const seq = selected.series
+    const top = Math.max(...seq)
+    const label = k => times[k] + ' ' + measure(seq[k])
+    const header = safe(selected.name) + '  ' + label(0) + ' → ' + label(seq.length - 1)
+    const repeat = Math.max(1, Math.min(4, Math.floor(36 / seq.length)))
+    const levels = ' ▁▂▃▄▅▆▇█'
+    const area = [3, 2, 1, 0].map(y => seq.map(n => {
+      const height = top && n > 0 ? Math.max(1, Math.round(n / top * 32)) : 0
+      return levels[Math.max(0, Math.min(8, height - 8 * y))].repeat(repeat)
+    }).join('').trimEnd())
+    const scale = top > 0 ? '최대 ' + measure(top) : ''
+    lines.unshift(header, ...(top > 0 ? [...area, '─'.repeat(seq.length * repeat) + '  ' + scale] : []))
+  }
   return lines.join('\n')
 }
 
