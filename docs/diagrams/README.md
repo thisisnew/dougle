@@ -2,6 +2,17 @@
 
 GitHub 문서에는 한글 글꼴과 배치를 고정한 PNG를 사용합니다. 작은 화면에서는 README의 개요 그림을 세로형으로 바꿉니다.
 
+## README 기능 개요
+
+| 화면 | 문서용 이미지 | 편집용 HTML |
+|---|---|---|
+| PC | [PNG](dougle.png) | [가로형](dougle.html) |
+| 모바일 | [PNG](dougle-mobile.png) | [세로형](dougle-mobile.html) |
+
+HTML 안의 SVG를 수정한 뒤 같은 이름의 PNG를 두 배 크기로 내보냅니다.
+
+## 구조와 동작 원리
+
 | 설명 | 문서용 이미지 | 편집 데이터 | 탐색용 HTML |
 |---|---|---|---|
 | 각자 연결하고 함께 쓰기 | [PNG](archify/overview.png) · [SVG](archify/overview.svg) | [JSON](archify/overview.json) | [HTML](archify/overview.html) |

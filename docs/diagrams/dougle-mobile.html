@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>더글에서 업무 지식을 연결하고 공유하는 방법</title>
+  <style>
+  * { box-sizing: border-box }
+  body { margin: 0; background: #fff; font-family: "Apple SD Gothic Neo", "Malgun Gothic", sans-serif }
+  main { margin: 0 auto }
+  .diagram-container { overflow-x: auto }
+  svg { display: block; width: 100% }
+  text { fill: #292f3e; font-weight: 600; font-size: 20px; text-anchor: middle }
+  .note { fill: #56647a; font-size: 16px; font-weight: 500 }
+  .command { fill: #2866c2; font: 600 15px Menlo, Consolas, monospace }
+  .area { fill: #f7faff; stroke: #afc8ed; stroke-dasharray: 5 5; stroke-width: 1.5 }
+  .tile { fill: #fff; stroke: #acbdd6; stroke-width: 1.5 }
+  .knowledge { fill: #edf4ff; stroke: #2866c2; stroke-width: 2 }
+  .shared { fill: #245cb2 }
+  .sharedText { fill: white }
+  .sharedNote { fill: #e5efff; font-size: 16px; font-weight: 500 }
+  .accent { fill: #245cb2; font-size: 18px }
+  .feature { font-size: 18px }
+  .left { text-anchor: start }
+  .arrow { fill: none; stroke: #2866c2; stroke-width: 2 }
+  .line { stroke: #c0d1ea; stroke-width: 1.5 }
+  main { max-width: 360px }
+  svg { min-width: 360px }
+  </style>
+</head>
+<body>
+<main>
+<div class="diagram-container">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 624" role="img" aria-labelledby="dougle-mobile-title dougle-mobile-desc">
+  <title id="dougle-mobile-title">더글에서 업무 지식을 연결하고 공유하는 방법</title>
+  <desc id="dougle-mobile-desc">내 PC에서 정리한 지식 중 선택한 내용을 팀 저장소에 올리면 동료가 자신의 지식과 합쳐 조사, 변경 검토, Slack 답변에 씁니다.</desc>
+  <defs>
+    <marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0L10 5L0 10Z" fill="#2866c2"/>
+    </marker>
+  </defs>
+  <rect width="360" height="624" fill="#fff"/>
+  <path class="arrow" d="M180 108V162" marker-end="url(#tip)"/>
+  <path class="arrow" d="M180 248V302" marker-end="url(#tip)"/>
+  <rect x="8" y="8" width="344" height="100" rx="8" class="knowledge"/>
+  <path transform="translate(28 24)" d="M3 4h18v12H3z M12 16v4 M7 20h10" stroke="#2866c2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <text x="64" y="43" class="accent left">내 PC</text>
+  <text x="28" y="70" class="feature left">코드 · 문서 · DB 연결</text>
+  <text x="28" y="92" class="note left">업무 규칙과 예외를 출처와 함께 저장</text>
+  <text x="168" y="140" class="command" style="text-anchor:end">publish</text>
+  <text x="196" y="141" class="note left">골라서 공유</text>
+  <rect x="44" y="164" width="272" height="84" rx="8" class="shared"/>
+  <path transform="translate(72 192)" d="M6 3h13v18H6a3 3 0 0 1 0-6h13 M3 18V6a3 3 0 0 1 3-3 M9 7h6 M9 11h4 M7 18h8" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <text x="116" y="200" class="sharedText left">팀 지식 저장소</text>
+  <text x="116" y="226" class="sharedNote left">GitHub</text>
+  <text x="168" y="280" class="command" style="text-anchor:end">fetch</text>
+  <text x="196" y="281" class="note left">가져오기</text>
+  <rect x="8" y="304" width="344" height="80" rx="8" class="knowledge"/>
+  <path transform="translate(28 320)" d="M3 4h18v12H3z M12 16v4 M7 20h10" stroke="#2866c2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <text x="64" y="339" class="accent left">동료 PC</text>
+  <text x="28" y="366" class="note left">기존 지식과 가져온 지식을 합쳐 사용</text>
+  <text x="16" y="422" class="accent left">각자의 PC에서</text>
+  <rect x="8" y="440" width="344" height="176" rx="8" class="tile"/>
+  <path class="line" d="M24 500H336 M24 556H336"/>
+  <path transform="translate(20 456)" d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0 M15 15l6 6 M7 12v-2 M10 12V7 M13 12v-1" stroke="#2866c2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <text x="52" y="474" class="feature left">질문과 조사</text>
+  <text x="152" y="474" class="note left">출처 확인 · 이슈 시각화</text>
+  <path transform="translate(20 512)" d="M5 3h14v18H5z M8 8h8 M8 13l3 3 5-5" stroke="#2866c2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <text x="52" y="530" class="feature left">변경 검토</text>
+  <text x="152" y="530" class="note left">티켓 · 작업 계획 · 코드</text>
+  <path transform="translate(20 568)" d="M20 3H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h3v4l5-4h8a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2 M7 9h10 M7 13h6" stroke="#2866c2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <text x="52" y="586" class="feature left">Slack 답변</text>
+  <text x="152" y="586" class="note left">개인 답글 초안 · 채널 봇</text>
+</svg>
+</div>
+</main>
+</body>
+</html>
