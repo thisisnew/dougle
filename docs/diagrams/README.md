@@ -1,13 +1,15 @@
 # 더글 그림 원본
 
-GitHub 문서에는 한글 글꼴과 배치를 고정한 PNG를 사용합니다. 작은 화면에서는 README의 개요 그림을 세로형으로 바꿉니다.
+GitHub 문서에는 한글 글꼴과 배치를 고정한 PNG를 사용합니다. 작은 화면에서는 README의 두 그림을 세로형으로 바꿉니다.
 
-## README 기능 개요
+## README에 쓰는 그림
 
 | 화면 | 문서용 이미지 | 편집용 HTML |
 |---|---|---|
-| PC | [PNG](dougle.png) | [가로형](dougle.html) |
-| 모바일 | [PNG](dougle-mobile.png) | [세로형](dougle-mobile.html) |
+| 기능 개요 · PC | [PNG](dougle.png) | [가로형](dougle.html) |
+| 기능 개요 · 모바일 | [PNG](dougle-mobile.png) | [세로형](dougle-mobile.html) |
+| 답변 과정 · PC | [PNG](answer.png) | [가로형](answer.html) |
+| 답변 과정 · 모바일 | [PNG](answer-mobile.png) | [세로형](answer-mobile.html) |
 
 HTML 안의 SVG를 수정한 뒤 같은 이름의 PNG를 두 배 크기로 내보냅니다.
 
