@@ -111,6 +111,7 @@ export const ERRORS: Record<string, string> = {
   delivery_uncertain: 'Slack 전송 결과 링크를 받지 못했습니다. Slack에서 게시됐는지 확인해 주세요.',
   delivery_record_unavailable: '중복 전송 방지 기록을 저장할 수 없어 Slack 전송을 시작하지 못했습니다.',
   reply_rules_unavailable: '답변 작성 규칙을 읽지 못했습니다. Dougle 스킬 파일을 확인해 주세요.',
+  signature_required: '마지막 줄에 ✦ dougle 서명을 한 번만 넣어 주세요.',
   empty_message: '보낼 내용이 비어 있습니다.',
   invalid_text: '보낼 내용에 쓸 수 없는 문자가 있습니다.',
 };

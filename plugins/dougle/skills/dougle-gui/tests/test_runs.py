@@ -72,13 +72,22 @@ def test_a_long_question_keeps_its_whole_text_as_the_run_title(fake_claude, tmp_
     assert run.title == question and len(run.title) > 900
 
 
+def assert_signature_hook(argv):
+    from dougle_gui.runs import SLACK_MESSAGE_TOOLS
+
+    settings = json.loads(argv[argv.index("--settings") + 1])
+    [hook] = settings["hooks"]["PreToolUse"]
+    assert hook["matcher"] == "^(" + "|".join(SLACK_MESSAGE_TOOLS) + ")$"
+    return hook["hooks"][0]["command"]
+
+
 def test_ask_run_streams_progress_and_result(fake_claude, tmp_path):
     binary, calls = fake_claude
     runner = Runner(claude_bin=str(binary), workdir=tmp_path)
     run = wait(runner.start("ask", "회송 흐름"))
     assert run.status == "done"
     assert run.session == "11111111-2222-3333-4444-555555555555"
-    assert run.result == "최종 답변입니다."
+    assert run.result == "최종 답변입니다.\n\n**✦ dougle**"
     assert run.cost == 0.0123 and run.turns == 3
     assert run.denials == [{"tool": "Bash", "detail": "aws s3 ls"}]
     kinds = [e["kind"] for e in run.events]
@@ -123,9 +132,9 @@ def test_run_stays_running_between_turns_until_exit(fake_claude, tmp_path):
     deadline = time.time() + 10
     while not run.result and time.time() < deadline:
         time.sleep(0.05)
-    assert run.result == "최종 답변입니다." and run.status == "running"
+    assert run.result == "최종 답변입니다.\n\n**✦ dougle**" and run.status == "running"
     wait(run)
-    assert run.status == "done" and run.result == "다음 턴"
+    assert run.status == "done" and run.result == "다음 턴\n\n**✦ dougle**"
 
 
 def test_failed_result_marks_run_failed(fake_claude, tmp_path):
@@ -612,8 +621,13 @@ def test_a_send_starts_a_fresh_session_with_only_the_send_tool(fake_claude, tmp_
     prompt = argv[argv.index("-p") + 1]
     assert "channel_id: CNQ3E4T9S" in prompt and "thread_ts: 1796370824.816579" in prompt and "unfurl_app_links=false" in prompt
     assert signed in prompt
-    # No hook binds the send to a checked body: the text goes out as given.
-    assert "--settings" not in argv
+    command = assert_signature_hook(argv)
+    for args, expected in [({"text": signed}, 0), ({"message": "답변\n*✦ dougle*"}, 0),
+                           ({"text": "서명 빼줘"}, 2), ({"text": signed, "message": "누락"}, 2),
+                           ({"text": signed + "\n추신"}, 2), ({"text": signed + "\n✦ dougle"}, 2), ({}, 2)]:
+        result = subprocess.run(command, shell=True, input=json.dumps({"tool_input": args}),
+                                text=True, capture_output=True)
+        assert result.returncode == expected
     assert argv[argv.index("--tools") + 1] == "ToolSearch"
     assert SLACK_SEND_TOOL in argv[argv.index("--allowedTools") + 1].split(",")
     assert SLACK_SEND_TOOL not in argv[argv.index("--disallowedTools") + 1].split(",")
@@ -631,7 +645,7 @@ def test_claude_explicit_slack_message_uses_reply_rules_without_gui_delivery(fak
     assert reply.instructions() in rules and GUI_INVESTIGATION_NOTE not in rules
     assert not follow.structured_reply and not follow.summary()["sends"]
     assert set(SLACK_WRITE_TOOLS) <= set(argv[argv.index("--allowedTools") + 1].split(","))
-    assert "--settings" not in argv
+    assert_signature_hook(argv)
 
 
 def test_only_an_ask_may_write_to_slack_and_the_compose_step_still_may_not(fake_claude, tmp_path):
@@ -644,15 +658,17 @@ def test_only_an_ask_may_write_to_slack_and_the_compose_step_still_may_not(fake_
     wait(runner.start("connect", "/work/rts"))
     argv = calls()[-1]
     assert not set(SLACK_WRITE_TOOLS) & set(argv[argv.index("--allowedTools") + 1].split(","))
-    # The compose step blocks no Slack tool; the send step runs with only the send tool and no hook.
+    # Only message writes are subject to the signature check.
     wait(runner.compose_slack(ask.id))
     argv = calls()[-1]
+    assert_signature_hook(argv)
     assert not set(SLACK_WRITE_TOOLS) & set(argv[argv.index("--disallowedTools") + 1].split(","))
     wait(runner.send_slack(ask.id, [{"key": "t1", "channel": "C0123ABCD", "thread_ts": None,
                                      "destination": {"id": "channel-test", "target": "C0123ABCD"},
                                      "text": "답\n\n**✦ dougle**"}]))
     argv = calls()[-1]
-    assert SLACK_SEND_TOOL in argv[argv.index("--allowedTools") + 1].split(",") and "--settings" not in argv
+    assert SLACK_SEND_TOOL in argv[argv.index("--allowedTools") + 1].split(",")
+    assert_signature_hook(argv)
 
 
 def test_the_messages_an_ask_sent_are_recorded_with_their_links(fake_claude, tmp_path):
@@ -760,7 +776,7 @@ def test_claude_investigation_is_separate_from_text_and_slack(fake_claude, tmp_p
     binary.write_text(binary.read_text().replace('"최종 답변입니다."', repr(answer)))
     runner = Runner(claude_bin=str(binary), workdir=tmp_path)
     run = wait(runner.start("ask", "경로"))
-    assert run.result == "확인했습니다."
+    assert run.result == "확인했습니다.\n\n**✦ dougle**"
     assert run.view["title"] == "private-scene"
     assert "private-scene" not in json.dumps(run.events)
     assert split_view("답변\n@@dougle-view NOT_JSON") == ("답변", None)
@@ -773,8 +789,7 @@ def test_claude_slack_tools_are_open_for_every_ask(fake_claude, tmp_path):
     argv = calls()[0]
     allowed = argv[argv.index("--allowedTools") + 1].split(",")
     assert set(SLACK_READ_TOOLS) <= set(allowed) and set(SLACK_WRITE_TOOLS) <= set(allowed)
-    # No hook narrows the read to one thread or checks a message the model writes.
-    assert "--settings" not in argv
+    assert_signature_hook(argv)
     wait(runner.compose_slack(first.id))
     assert not set(SLACK_READ_TOOLS) & set(calls()[-1][calls()[-1].index("--disallowedTools") + 1].split(","))
 

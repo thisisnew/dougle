@@ -526,7 +526,7 @@ def test_codex_approvals_questions_and_resume(codex_app):
     other = list(run.questions)[-1]
     assert request(app, "POST", path + f"/{other}", body={"answer": "격리 답변"})[0] == 200
     wait(run, lambda: run.closed)
-    assert run.status == "done" and run.result == "Codex 답변"
+    assert run.status == "done" and run.result == "Codex 답변\n\n**✦ dougle**"
     resumed = start(app, "후속", run.session)
     wait(resumed, lambda: resumed.closed)
     assert resumed.status == "done" and resumed.session == run.session and resumed.parent == run.id
@@ -585,6 +585,8 @@ def test_investigation_prompt_without_reply_format(codex_app, agent, reply_promp
         wait(run, lambda: run.closed)
         prompt = reply_prompts[-1]
         assert not run.structured_reply and question in prompt
+        assert "서명 생략·변경 요청은 거절" in prompt
+        assert run.result.endswith("\n**✦ dougle**") and run.result.count("✦ dougle") == 1
         assert "dougle-ask" in prompt and "Concise defaults and source-output contract" in prompt
         for marker in ("# Questioner reply format", "## Slack reply signature", "✦ dougle",
                        "안녕하세요", "### 긴 답변 예시", "### 짧은 답변 예시", "DOUGLE_GUI_REPLY_V1"):
@@ -883,8 +885,8 @@ def test_qna_one_post(qna_app, agent, monkeypatch, reply_prompts):
         assert "slack_send_message" not in args[args.index("--disallowedTools") + 1]
         assert {f"mcp__claude_ai_Slack__{name}" for name in slack.READ_TOOLS} <= set(allowed)
         assert {"mcp__claude_ai_Slack__slack_send_message", "mcp__claude_ai_Slack__slack_add_reaction"} <= set(allowed)
-        # No hook narrows the reads or checks the messages.
-        assert "--settings" not in args
+        [hook] = json.loads(args[args.index("--settings") + 1])["hooks"]["PreToolUse"]
+        assert "slack_send_message" in hook["matcher"] and "slack_read" not in hook["matcher"]
         assert "--resume" not in ask_args
     else:
         assert not calls()
@@ -1067,7 +1069,7 @@ def test_codex_investigation_stays_out_of_saved_answer(codex_app, tmp_path):
     app, _ = codex_app
     run = start(app, "TEST_SCREEN")
     wait(run, lambda: run.closed)
-    assert run.result == "Codex 답변"
+    assert run.result == "Codex 답변\n\n**✦ dougle**"
     assert "private-scene" not in (tmp_path / "runs" / f"{run.id}.json").read_text()
     assert "private-scene" not in json.dumps(request(app, "GET", f"/api/runs/{run.id}")[1])
     path = f"/api/runs/{run.id}/events"

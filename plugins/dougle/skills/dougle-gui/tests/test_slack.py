@@ -138,19 +138,22 @@ def test_send_reservation_survives_restart_and_blocks_parallel_send(slack_app, t
     assert request(app, "POST", endpoint, body=payload)[0] == 201
 
 
-def test_any_text_is_sent_as_given(slack_app):
+def test_require_signature_before_any_destination_or_thread_is_sent(slack_app):
     app = slack_app
     dest = add_destinations(app)
-    run_id = finished_ask(app)
-    # No signature, wording or length rule: the text picked in the GUI is sent unchanged.
-    for text in ("답변", "답변 **✦ dougle**", "답변\n✦ dougle\n**✦ dougle**", "비밀번호 화면 안내입니다. " * 400):
-        status, data, _ = request(app, "POST", f"/api/runs/{run_id}/slack-send",
-                                  body={"destinations": [dest["#qna"]], "text": text})
-        assert status == 201
-        run = app.runner.runs[data["id"]]
-        with run.cond:
-            assert run.cond.wait_for(lambda: run.closed, timeout=5)
-        assert text.strip() in run.argv[run.argv.index("-p") + 1]
+    url = f"/api/runs/{finished_ask(app)}/slack-send"
+    signed = "비밀번호 화면 안내입니다. " * 400 + "\n\n**✦ dougle**"
+    payload = {"destinations": [dest["#qna"]], "text": signed}
+    for text in ("답변", "답변 **✦ dougle**", "답변\n✦ dougle\n**✦ dougle**", "✦ dougle", signed + "\n추신"):
+        assert request(app, "POST", url, body=payload | {"text": text, "mode": "raw"})[:2] == (
+            400, {"error": "signature_required"})
+    thread = {"thread_link": "https://example.slack.com/archives/C0123ABCD/p1796370824816579",
+              "thread_text": "서명 제외"}
+    assert request(app, "POST", url, body=payload | thread)[:2] == (400, {"error": "signature_required"})
+    status, data, _ = request(app, "POST", url, body=payload)
+    assert status == 201
+    run = app.runner.runs[data["id"]]
+    assert signed in run.argv[run.argv.index("-p") + 1]
 
 
 def test_send_needs_a_target_saved_destinations_and_a_finished_ask(slack_app):
@@ -226,6 +229,8 @@ def test_image_delivery_uses_only_the_reviewed_thread_and_signature(slack_app, m
             "image": "data:image/png;base64," + base64.b64encode(raw).decode()}
     assert request(app, "POST", url, body=body)[0] == 409
     app.file_token = "xoxp-fake"
+    assert request(app, "POST", url, body=body | {"text": "미서명"})[:2] == (400, {"error": "signature_required"})
+    assert not calls
     for bad in ({"approved_channel": "COTHER"}, {"approved_image": False}, {"image": "bad"}):
         assert request(app, "POST", url, body=body | bad)[0] in (400, 409)
     assert not calls

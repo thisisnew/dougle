@@ -28,7 +28,7 @@ def test_runs_survive_a_restart(fake_claude, tmp_path):
     ask = wait(runner.start("ask", "질문", source="3qna 자동화"))
     prepare = wait(runner.start("publish", "https://github.com/org/knowledge"))
     record = saved(root, ask.id)
-    assert record["source"] == "3qna 자동화" and record["result"] == "최종 답변입니다."
+    assert record["source"] == "3qna 자동화" and record["result"] == "최종 답변입니다.\n\n**✦ dougle**"
     assert "argv" not in record and "secret" not in record
     from .test_agents import make_reviewed_copy, publish_context
     folder = tmp_path / f".dougle-preflight-{prepare.id}"

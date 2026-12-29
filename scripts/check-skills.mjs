@@ -11,7 +11,7 @@ const market = await json('.claude-plugin/marketplace.json')
 check(market.plugins.length === 1 && market.plugins[0].source === './plugins/dougle', 'marketplace source')
 for (const host of ['claude','codex']) {
   const p = await json(`plugins/dougle/.${host}-plugin/plugin.json`)
-  check(p.name === 'dougle' && p.version === '0.8.143', `${host} manifest`)
+  check(p.name === 'dougle' && p.version === '0.8.144', `${host} manifest`)
 }
 // Local development leftovers (installed packages, Python caches, virtual environments) are ignored by git and are
 // never part of a skill, in skills/ or in the plugin copy.
@@ -78,6 +78,14 @@ check(org.includes('../../dougle-ask/references/questioner-reply.md') && org.inc
       org.includes('## User-facing language and tone') && replyFormat.includes('**✦ dougle**'), 'shared questioner reply format')
 check(ask.includes('references/questioner-reply.md') && ask.includes('references/organization.md#slack-reply-signature') && ask.includes('Never provide an unsigned Slack draft') &&
       ask.includes('bot body contains no personal-account signature'), 'personal Slack signature required, bot exempt')
+const investigation=ask.split('## Concise defaults and source-output contract')[1]?.split('## Personal Slack replies')[0] ?? ''
+const sections=Array.from(investigation.matchAll(/^\d+\. \*\*([^*]+)\*\*/gm), match => match[1])
+check(sections.join('/')==='결론/원인/영향 범위/대응 방안/출처', 'ordinary investigation keeps sources last and evidence within cause')
+check(investigation.includes('판단 근거') && investigation.includes('별도 항목') &&
+      investigation.includes('중복') && investigation.includes('생략') && investigation.includes('[1]'),
+      'ordinary investigation includes guidance on merging evidence, optional sections and citations')
+check(investigation.includes('**✦ dougle**') && investigation.includes('후속 답변') &&
+      investigation.includes('거절합니다'), 'ordinary answers and follow-ups retain the signature even on opt-out requests')
 const visual=await readFile(resolve(root,'skills/dougle-ask/references/visualization.md'),'utf8')
 for (const instructions of [ask, visual]) {
  const chart=instructions.indexOf('fenced `text` block')

@@ -12,7 +12,7 @@ use Fcntl qw(:flock);
 use Errno qw(EACCES EPERM EROFS);
 use POSIX ();
 
-my $pin = 'db902931bd3ed6b45eae4300e66846b1fb30baf683da4b587c0a0272e14bd386';
+my $pin = '716ee4c5e3cb7eba805b88600f32e2dc19d984cab616a5b0586cee04c7f14674';
 my %legacy = (
     'i-have-adhd' => '2d3ce2667afda261a8200c3b12e3cb7f6695eada019cc4101504642d2302fefc',
     'plain-language' => '98f16b0a86713c510debfd4c9350bf74a1a77aefa0b05c979c3bcf98586fe321',

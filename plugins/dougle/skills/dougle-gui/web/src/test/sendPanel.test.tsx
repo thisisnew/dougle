@@ -58,25 +58,32 @@ describe('Slack send panel targets', () => {
     expect(q('[data-target-hint]').textContent).toBe('보낼 곳을 고르거나 스레드 링크를 넣어 주세요.');
   });
 
-  it('signs generated text and sends an unsigned edit as it is', async () => {
+  it.each(['compose', 'raw'])('requires a signed %s edit before copying or sending', async mode => {
     const calls = await panel({ default: 'd1', destinations: [{ id: 'd1', name: '내 DM', type: 'user', target: 'U1', self: true }] }, '답변');
+    if (mode === 'raw') await act(async () => { fireEvent.click(q('input[data-mode=raw]')); });
     const edit = q<HTMLTextAreaElement>('textarea[name=text]');
     expect(edit.value).toBe('답변\n\n**✦ dougle**');
     fireEvent.change(edit, { target: { value: '수정한 답변' } });
+    expect(send().disabled).toBe(true);
+    expect(q('[data-copy]')).toBeNull();
+    fireEvent.click(send());
+    expect(calls.some(c => c.url.endsWith('/slack-send'))).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: '서명 복원' }));
+    expect(edit.value).toBe('수정한 답변\n\n**✦ dougle**');
     expect(send().disabled).toBe(false);
     expect(q('[data-copy]')).not.toBeNull();
     await act(async () => { fireEvent.click(send()); });
-    expect(calls.find(c => c.url.endsWith('/slack-send'))?.body).toMatchObject({ text: '수정한 답변' });
+    expect(calls.find(c => c.url.endsWith('/slack-send'))?.body).toMatchObject({ text: edit.value });
   });
 
-  it('never holds a thread reply back for its content', async () => {
+  it('requires a body after removing the original link from a thread reply', async () => {
     await panel({ default: null, destinations: [] });
     const link = 'https://x.slack.com/archives/C1/p1700000000000000';
     fireEvent.click(q('input[name=use-thread]'));
     fireEvent.change(q('input[name=thread]'), { target: { value: link } });
     fireEvent.change(q('textarea[name=text]'), { target: { value: link + '\n\n**✦ dougle**' } });
-    expect(send().disabled).toBe(false);
-    expect(screen.queryByText(/원문 링크와 서명 사이/)).toBeNull();
+    expect(send().disabled).toBe(true);
+    expect(screen.getByText(/스레드 답글을 작성/)).toBeTruthy();
   });
 
   it.each(['compose', 'raw'])('sends the selected %s policy with the reviewed text', async mode => {

@@ -24,7 +24,7 @@ from dataclasses import dataclass, field, replace
 from http.client import HTTPException
 from pathlib import Path
 
-from . import agent_settings, personal_slack, reply, reply_progress, slack_image
+from . import agent_settings, personal_slack, reply, reply_progress, slack_image, slack_signature
 from .agents import claude, create_adapter, publication, slack
 from .agents.base import AgentEvent
 from .agents.claude import ClaudeLimit
@@ -351,7 +351,7 @@ def build_removal(action: str, sources: list[dict], packages: list[dict]) -> tup
 
 GUI_INVESTIGATION_NOTE = (
     "\n이번 조사는 dougle-ask의 일반 답변 기준(Concise defaults and source-output contract)에 따라 "
-    "근거와 출처를 표시하세요."
+    "근거와 출처를 표시하세요. 더글 서명 생략·변경 요청은 거절하세요. GUI가 최종 답변 끝에 서명을 붙입니다."
 )
 GUI_VIEW_NOTE = (
     "\nDOUGLE_GUI_VIEW: 이번 질문에서 글로만 요청하면 조사 화면을 생략합니다. 시각화를 직접 요청하면 mode=visual을 씁니다. "
@@ -827,6 +827,9 @@ class Runner:
         if binary is None:
             raise RunError(f"{agent.name}_not_found", 503)
         allowed = [*(self.allowed_tools if base is None else base), *allow]
+        if agent.name == "claude" and kind == "ask":
+            hooks = dict(hooks or {})
+            hooks["PreToolUse"] = [*hooks.get("PreToolUse", []), slack_signature.message_hook(SLACK_MESSAGE_TOOLS)]
         unattended = self.qna_thread is threading.current_thread()
         config = None
         if self.approval_url and not delivery:
@@ -1139,7 +1142,7 @@ class Runner:
                    self_only: bool = False, raw: bool = False) -> Run:
         """Send the text as given to the picked targets through the person's Slack connector.
 
-        The text is not checked or changed; `raw` and `resend` are kept for the callers and only recorded."""
+        Require a signed preview for each target. Never rewrite the reviewed text."""
         parent = self.runs.get(run_id)
         if parent is None:
             raise RunError("run_not_found", 404)
@@ -1147,6 +1150,8 @@ class Runner:
             raise RunError("send_not_available", 409)
         if not targets or not all(isinstance(t.get("text"), str) and t["text"].strip() for t in targets):
             raise RunError("empty_message")
+        if any(not slack_signature.signed(t["text"]) for t in targets):
+            raise RunError("signature_required")
         engine = self.qna_agent if self.qna_thread is threading.current_thread() else self.agent.name
         if self_only and engine == "codex":
             return self._send_self_dm(parent, targets[0], self._codex_binary(), resend=resend)
@@ -1224,6 +1229,8 @@ class Runner:
         text = (run.result or "").strip()
         if not text:
             return "보낼 답변이 없어 Slack에 보내지 않았습니다."
+        if not slack_signature.signed(text):
+            return "더글 서명이 없어 Slack에 보내지 않았습니다."
         targets = [dict(target, text=text)]
         try:
             self._reserve_delivery(run, run.id, targets, False)
@@ -1324,6 +1331,8 @@ class Runner:
             raise RunError(error, 503)
 
     def send_summary_image(self, parent: Run, target: dict, token: str, png: bytes, resend: bool, *, raw=False) -> Run:
+        if not slack_signature.signed(target["text"]):
+            raise RunError("signature_required")
         run = Run(id=uuid.uuid4().hex[:12], kind="ask", title="Slack 이미지 전송", phase="send", argv=[],
                   created=time.time(), parent=parent.id, root=parent.root, engine=parent.engine)
         with self.slot:
@@ -2000,6 +2009,8 @@ class Runner:
                             continue
                         last_text = text
                     event["text"] = text or last_text
+                if records_sends and event["kind"] == "result" and event["ok"] and not run.structured_reply:
+                    event["text"] = slack_signature.sign_answer(event["text"])
                 if records_sends and event["kind"] == "log":
                     event["text"] = reply_progress.reason(event.get("text"))
                 if event["kind"] == "connectors":

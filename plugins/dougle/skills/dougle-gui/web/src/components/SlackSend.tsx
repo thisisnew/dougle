@@ -2,7 +2,7 @@ import { Fragment, useEffect, useId, useReducer, useRef, useState } from 'react'
 import { shareImage } from '../../../../dougle-ask/assets/view.mjs';
 import { api, errorCode, sleep, type Err } from '../lib/api';
 import { shortWhen } from '../lib/format';
-import { slackPasteHtml, slackPasteText, slackPreviewHtml, threadText, toStandardMarkdown, withoutQuestionLink, withoutSources, withSignature } from '../lib/slackText';
+import { signed, slackPasteHtml, slackPasteText, slackPreviewHtml, threadText, toStandardMarkdown, withoutQuestionLink, withoutSources, withSignature } from '../lib/slackText';
 import type { Destination, DestinationsState, Run, SendRecord } from '../lib/types';
 import { CopyButton, ErrorBox, HintList, RunningIcon } from './ui';
 
@@ -148,7 +148,9 @@ export function SendPanel({ runId, answerText, onClose, onFail, snapshot }: {
   const imageChannel = (picked().length === 1 && !threadLink() && picked()[0].type === 'channel'
     ? picked()[0].target : !picked().length && threadLink().match(/^https:\/\/[a-z0-9-]+\.slack\.com\/archives\/([CGD][A-Z0-9]+)\/p/)?.[1]) || '';
   const approval = JSON.stringify([imageChannel, threadLink(), previewBody, reply, image]);
-  const disabled = (!!image && (!imageChannel || approval !== approved || !state.image_upload)) || m.busy || !target || !previewBody;
+  const needsSignature = !!previewBody && !signed(previewBody);
+  const emptyThread = !!reply && !needsSignature && !signed(reply);
+  const disabled = needsSignature || emptyThread || (!!image && (!imageChannel || approval !== approved || !state.image_upload)) || m.busy || !target || !previewBody;
   const n = m.text.length;
 
   const send = async () => {
@@ -249,7 +251,7 @@ export function SendPanel({ runId, answerText, onClose, onFail, snapshot }: {
       <div className="row" style={{ margin: '6px 0 10px', gap: 6, flexWrap: 'wrap' }} role="tablist">
         <button type="button" className={`mini${m.view === 'edit' ? ' primary' : ''}`} data-view="edit" role="tab" aria-selected={m.view === 'edit'} onClick={() => showView('edit')}>편집</button>
         <button type="button" className={`mini${m.view === 'preview' ? ' primary' : ''}`} data-view="preview" role="tab" aria-selected={m.view === 'preview'} onClick={() => showView('preview')}>미리보기</button>
-        {previewBody ? <span style={{ marginLeft: 'auto' }}><CopyButton copy={copy} /></span> : null}
+        {previewBody && !needsSignature ? <span style={{ marginLeft: 'auto' }}><CopyButton copy={copy} /></span> : null}
       </div>
       <div className="slack-edit" hidden={m.view === 'preview'}>
         <textarea name="text" rows={12} value={m.text} placeholder={m.placeholder}
@@ -263,6 +265,15 @@ export function SendPanel({ runId, answerText, onClose, onFail, snapshot }: {
           <div className="slack-text">{previewBody ? <div className="slack-lines" dangerouslySetInnerHTML={{ __html: slackPreviewHtml(previewBody) }} /> : <p className="hint">{composing ? <><RunningIcon /> {progress}</> : '보낼 내용이 없습니다.'}</p>}</div>
           </div></div>
       </div>
+      {needsSignature && <div role="alert">
+        더글 서명은 뺄 수 없습니다. 마지막 줄에 한 번만 넣어 주세요.{' '}
+        <button type="button" className="mini" onClick={() => {
+          setApproved('');
+          m.text = withSignature(m.text);
+          redraw();
+        }}>서명 복원</button>
+      </div>}
+      {emptyThread && <div role="alert">원문 링크 아래에 스레드 답글을 작성해 주세요.</div>}
       <div className="hint" data-count="">
         {m.count === 'count' ? `${n.toLocaleString('ko-KR')}자${n > 5000 ? ' · Slack 메시지 하나는 5,000자까지라 보내지 못할 수 있습니다. 줄여 주세요.' : ''}`
           : m.count === 'running' ? null

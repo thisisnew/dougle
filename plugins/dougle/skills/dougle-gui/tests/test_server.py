@@ -83,7 +83,7 @@ def test_run_lifecycle_over_http_and_sse(server):
     assert [e["seq"] for e in events] == list(range(1, len(events) + 1))
     assert events[-1]["kind"] == "exit" and "event: end" in stream
     detail = request(app, "GET", f"/api/runs/{run['id']}")[1]
-    assert detail["status"] == "done" and detail["result"] == "최종 답변입니다."
+    assert detail["status"] == "done" and detail["result"] == "최종 답변입니다.\n\n**✦ dougle**"
     assert request(app, "GET", "/api/runs")[1][0]["id"] == run["id"]
     assert calls()[0][calls()[0].index("-p") + 1] == "/dougle:dougle-ask 회송 흐름"
 
