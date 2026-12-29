@@ -353,7 +353,12 @@ GUI_INVESTIGATION_NOTE = (
     "\n이번 조사는 dougle-ask의 일반 답변 기준(Concise defaults and source-output contract)에 따라 "
     "근거와 출처를 표시하세요."
 )
-GUI_VIEW_NOTE = "\nDOUGLE_GUI_VIEW: 장애·지연·보안·데이터 불일치·변경 영향 조사와 시각화 요청에는 반드시 dougle-ask의 visualization.md GUI 형식을 사용하세요. 근거가 부족하면 미확인 항목을 표시하세요. 단순 문의는 제외합니다. 시각화용 session.mjs는 실행하지 마세요."
+GUI_VIEW_NOTE = (
+    "\nDOUGLE_GUI_VIEW: 이번 질문에서 글로만 요청하면 조사 화면을 생략합니다. 시각화를 직접 요청하면 mode=visual을 씁니다. "
+    "그 외에는 조사한 근거로 수치 비교, 시간 변화, 연결 경로 또는 조치 대상의 차이를 보여 주는 것이 판단에 도움이 될 때만 "
+    "반드시 dougle-ask의 visualization.md GUI 형식으로 표시하세요. 주제나 항목 수로 결정하지 마세요. "
+    "단순 상태·정책 문의, 근거 부족, 새 정보 없는 후속 질문은 글로 답하세요. CLI 도우미는 실행하지 마세요."
+)
 VIEW_PREFIX = "@@dougle-view "
 
 

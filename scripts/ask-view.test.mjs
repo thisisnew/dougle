@@ -7,11 +7,52 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { once } from 'node:events'
 import { setTimeout as wait } from 'node:timers/promises'
-import { scene, shareCounts } from '../skills/dougle-ask/assets/scene.mjs'
-import { serve, publish, locateOwner, terminalPreview } from '../skills/dougle-ask/assets/session.mjs'
+import { displayScene, scene, shareCounts } from '../skills/dougle-ask/assets/scene.mjs'
+import { cliMarkdown, serve, publish, locateOwner, terminalPreview } from '../skills/dougle-ask/assets/session.mjs'
 
 const sample = { title: '주문 지연', time: '14:20', summary: '표본 1건입니다.', view: 'flow', unit: 'ms',
   items: [{ id: 'a', name: 'private service', status: 'ok', evidence: 'internal trace [1]', value: 12 }] }
+
+const comparison = { ...sample, items: [{ ...sample.items[0], expected: 10 }] }
+const pairLink = markdown => {
+  const match = /^```text\n([\s\S]+)\n```\n\*\*\[자세한 내용은 브라우저에서 확인하세요 ↗\]\((http:\/\/127\.0\.0\.1:\d+\/#[a-f0-9]{48})\)\*\*$/.exec(markdown)
+  assert.ok(match, 'the chart and the clickable detail link must appear together')
+  assert.doesNotMatch(match[1], /internal trace|```|https?:|handle/)
+  return match[2]
+}
+
+test('display requires useful evidence or a direct request, independent of topic and previous turn', () => {
+  const item = sample.items[0]
+  const unknown = { ...item, status: 'unknown', value: undefined }
+  const isolated = { ...sample, title: '장애 보안 재고 지연 조사해줘', items: [unknown] }
+  const list = { ...sample, items: [unknown, { ...unknown, id: 'b', from: ['a'] }] }
+  const path = { ...sample, items: [item, { ...item, value: undefined, id: 'b', from: ['a'] }] }
+  const unrelated = { ...sample, items: [item, { ...item, value: undefined, id: 'b' }] }
+  const trend = { ...sample, times: ['14:19', '14:20'], items: [{ ...item, series: [3, 12] }] }
+  for (const input of [comparison, path, trend,
+    { ...sample, items: [item, { ...item, id: 'b', value: 0 }] },
+    { ...unrelated, items: [item, { ...item, id: 'b', value: undefined, status: 'alert' }] }]) {
+    assert.deepEqual(displayScene(input), scene(input))
+    assert.equal(displayScene({ ...input, mode: 'text' }), null)
+  }
+  for (const input of [sample, isolated, list, unrelated, { ...trend, times: [] }]) {
+    assert.equal(displayScene(input), null)
+    assert.deepEqual(displayScene({ ...input, mode: 'visual' }), scene(input))
+  }
+  assert.equal(displayScene(sample), null)
+})
+
+test('a skipped CLI view prints nothing; a stale update keeps the chart without a dead link', () => {
+  const run = (bin, args, data) => execFileSync(bin, args, { input: JSON.stringify(data), encoding: 'utf8' })
+  const helper = 'skills/dougle-ask/assets/session.mjs'
+  for (const input of [sample, { ...comparison, mode: 'text' }]) {
+    assert.equal(run(process.execPath, [helper, 'show'], input), '')
+    assert.equal(run('perl', ['skills/dougle-ask/assets/snapshot.pl'], input), '')
+  }
+  const update = JSON.parse(run(process.execPath, [helper, 'update'], { scene: comparison, handle: 'invalid' }))
+  assert.deepEqual(update, { markdown: '```text\n' + terminalPreview(scene(comparison)) + '\n```' })
+  assert.throws(() => cliMarkdown(scene(comparison), 'https://example.org'))
+})
 
 test('only supported data shapes and evidence survive; no labels or raw values in sharing', () => {
   const result = scene({ ...sample, token: 'private', items: [{ ...sample.items[0], markup: '<p/>' }] })
@@ -93,16 +134,17 @@ test('a shell without an interactive owner fails closed', () => {
   assert.throws(() => locateOwner(31, () => ({ name: 'zsh', parent: 1 })))
   assert.equal(locateOwner(31, () => ({ name: 'node', script: '/x/@anthropic-ai/claude-code/cli.js' })), 31)
 })
-for (const host of ['claude','codex']) test('CLI helper under a synthetic ' + host + ' process', async t => {
+const hosts = ['claude', 'codex'].flatMap(host => ['show', 'start'].map(op => ({ host, op })))
+for (const { host, op } of hosts) test('CLI ' + op + ' under a synthetic ' + host + ' process', async t => {
   const path = await mkdtemp(join(tmpdir(), 'dougle-view-'))
   t.after(() => rm(path, { recursive: true, force: true }))
   const dir = join(path, 'long-installation-path-'.repeat(4), host === 'claude' ? '@anthropic-ai/claude-code' : '@openai/codex/bin')
   await mkdir(dir, { recursive: true })
   const file = join(dir, host === 'claude' ? 'cli.js' : 'codex.js')
   await writeFile(file, `
-    const child = require('node:child_process').spawn(process.execPath, ['skills/dougle-ask/assets/session.mjs', 'start'],
+    const child = require('node:child_process').spawn(process.execPath, ['skills/dougle-ask/assets/session.mjs', '${op}'],
       { stdio: ['pipe', 'inherit', 'inherit'] })
-    child.stdin.end(JSON.stringify(${JSON.stringify(sample)}))
+    child.stdin.end(JSON.stringify(${JSON.stringify(comparison)}))
     child.once('exit', code => { if (code !== 0) process.exit(1) })
     process.stdin.resume()
   `)
@@ -113,15 +155,22 @@ for (const host of ['claude','codex']) test('CLI helper under a synthetic ' + ho
   const exited = once(proc, 'exit')
   const result = await Promise.race([once(proc.stdout, 'data'), exited.then(() => null), wait(4000, null, { ref: false })])
   assert(result, diagnostic || 'No session link within 4 seconds')
-  const { link, handle, preview } = JSON.parse(String(result[0]))
-  assert.equal(preview, terminalPreview(scene(sample)))
-  assert.ok(!preview.includes(handle) && !preview.includes(link))
+  const output = String(result[0]).trimEnd()
+  const packet = op === 'show' ? { markdown: output } : JSON.parse(output)
+  const link = pairLink(packet.markdown)
+  assert.equal(packet.markdown, cliMarkdown(scene(comparison), link))
   assert.equal((await fetch(link)).status, 200)
-  const next = { ...sample, items: [{ ...sample.items[0], value: 78, status: 'alert' }] }
-  const update = JSON.parse(execFileSync(process.execPath, ['skills/dougle-ask/assets/session.mjs', 'update'],
-    { input: JSON.stringify({ handle, scene: next }), encoding: 'utf8' }))
-  assert.deepEqual(update, { preview: terminalPreview(scene(next)) })
-  assert.match(update.preview, /이상.*78 ms/)
+  if (op === 'start') {
+    const { handle } = packet
+    assert.ok(handle && !packet.markdown.includes(handle))
+    assert.deepEqual(Object.keys(packet).sort(), ['handle', 'markdown'])
+    const next = { ...sample, items: [{ ...comparison.items[0], value: 78, status: 'alert' }] }
+    const update = JSON.parse(execFileSync(process.execPath, ['skills/dougle-ask/assets/session.mjs', 'update'],
+      { input: JSON.stringify({ handle, scene: next }), encoding: 'utf8' }))
+    assert.deepEqual(update, { markdown: cliMarkdown(scene(next), link) })
+    assert.equal(pairLink(update.markdown), link)
+    assert.match(update.markdown, /이상.*78 ms/)
+  }
   proc.stdin.end('end\n')
   await exited
   await wait(1150)
@@ -201,16 +250,26 @@ test('only complete, evenly spaced samples ending at the observation yield a tre
   }
 })
 
+test('numeric paths keep their direction and label when shown in the CLI', () => {
+  const item = sample.items[0]
+  const data = displayScene({ ...sample, items: [item, { ...item, id: 'b', name: '주문', from: ['a'], value: 20 }] })
+  assert.match(terminalPreview(data), /private service → \[확인\] 주문.*20 ms/)
+})
+
 test('Perl fallback under a native CLI serves one read-only snapshot and expires with the owner', { timeout: 25000 }, async t => {
   const dir = await mkdtemp(join(tmpdir(), 'dougle-native-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
   const host = join(dir, 'codex')
+  const data = { ...sample, items: [
+    { ...sample.items[0], name: '경로 A', value: 0 },
+    { ...sample.items[0], id: 'b', name: '경로 B', value: 120, status: 'alert' },
+  ] }
   // macOS refuses to launch a relocated copy of the system shell.
   execFileSync('/bin/cp', [process.execPath, host])
   const proc = spawn(host, ['-e', `
     const child = require('node:child_process').spawn('perl', ['skills/dougle-ask/assets/snapshot.pl'],
       { stdio: ['pipe', 'inherit', 'inherit'] })
-    child.stdin.end(JSON.stringify(${JSON.stringify(sample)}))
+    child.stdin.end(JSON.stringify(${JSON.stringify(data)}))
     child.once('exit', code => { if (code !== 0) process.exit(1) })
     process.stdin.resume()
   `])
@@ -220,7 +279,9 @@ test('Perl fallback under a native CLI serves one read-only snapshot and expires
   proc.stderr.on('data', chunk => { diagnostic += chunk })
   const result = await Promise.race([once(proc.stdout, 'data'), exited.then(() => null), wait(15000, null, { ref: false })])
   assert.ok(result, diagnostic || 'missing fallback link')
-  const { link } = JSON.parse(String(result[0]))
+  const markdown = String(result[0]).trimEnd()
+  const link = pairLink(markdown)
+  assert.match(markdown, /경로 A.*·{10}.*0 ms\n.*경로 B.*█{10}.*120 ms/)
   const { origin, hash } = new URL(link)
   const headers = { Authorization: 'Bearer ' + hash.slice(1) }
   const shell = await fetch(link)
@@ -234,7 +295,7 @@ test('Perl fallback under a native CLI serves one read-only snapshot and expires
   assert.equal((await fetch(origin + '/update', { method: 'POST', headers })).status, 403)
   const stream = await fetch(origin + '/stream', { headers })
   const reader = stream.body.pipeThrough(new TextDecoderStream()).getReader()
-  assert.deepEqual(JSON.parse((await reader.read()).value.slice(6)), sample)
+  assert.deepEqual(JSON.parse((await reader.read()).value.slice(6)), data)
   proc.stdin.end('done\n')
   await exited
   await wait(1100)

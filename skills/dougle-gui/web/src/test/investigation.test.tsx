@@ -44,7 +44,7 @@ it('only opens on request, keeps selection on new evidence, and never runs sourc
 
 it('renders separate facts as text bullets, keeping single statements and untrusted markup literal', () => {
   const view: AskView = {};
-  acceptView(view, { ...data, summary: ['버전 2.4', '침해 여부는 미확인'],
+  acceptView(view, { ...data, mode: 'visual', summary: ['버전 2.4', '침해 여부는 미확인'],
     items: [{ ...data.items[0], evidence: ['근거 [1]', '<img src=x>'], rate: 300 }] });
   render(<Investigation view={view} />);
   const open = screen.getByRole('button');
@@ -89,4 +89,24 @@ it('shows exact measured values on focus and removes stale trends on updates', (
   acceptView(view, data);
   ui.rerender(<Investigation view={view} />);
   expect(root.querySelector('.trend')).toBeNull();
+});
+
+it('hides unrequested single statuses and respects this turn’s display choice', () => {
+  const view: AskView = {};
+  const single = { ...data, items: [data.items[0]] };
+  acceptView(view, single);
+  const ui = render(<Investigation view={view} />);
+  expect(screen.queryByRole('button')).toBeNull();
+  acceptView(view, { ...single, mode: 'visual' });
+  ui.rerender(<Investigation view={view} />);
+  fireEvent.click(screen.getByRole('button'));
+  acceptView(view, { ...data, mode: 'text' });
+  ui.rerender(<Investigation view={view} />);
+  expect(screen.queryByRole('button')).toBeNull();
+  acceptView(view, data);
+  ui.rerender(<Investigation view={view} />);
+  const open = screen.getByRole('button');
+  expect(open.getAttribute('aria-expanded')).toBe('false');
+  fireEvent.click(open);
+  expect(open.nextElementSibling!.shadowRoot?.querySelector('aside h3')?.textContent).toBe('경로 B');
 });

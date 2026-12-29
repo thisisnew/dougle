@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises'
 import { execFileSync, fork } from 'node:child_process'
 import { basename } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { scene, states } from './scene.mjs'
+import { displayScene, scene, states } from './scene.mjs'
 
 const here = fileURLToPath(import.meta.url)
 const limit = 32 * 1024
@@ -62,6 +62,8 @@ export async function serve(initial, alive) {
       try {
         current = scene(await read(req))
         for (const client of subscribers) if (!client.write(update())) client.destroy()
+        // Only an authenticated writer can refresh the complete CLI block.
+        res.setHeader('Dougle-Reader', reader)
         return send(204)
       } catch { return send(400) }
     }
@@ -106,7 +108,8 @@ export async function publish(handle, data) {
     const req = request({ host: local, port: Number(match[1]), path: '/update', method: 'POST',
       headers: { Authorization: 'Bearer ' + match[3], 'Content-Type': 'application/json' } }, res => {
       res.resume()
-      if (res.statusCode === 204) yes()
+      const reader = res.headers['dougle-reader']
+      if (res.statusCode === 204 && /^[a-f0-9]{48}$/.test(reader)) yes('http://' + local + ':' + match[1] + '/#' + reader)
       else no(Error())
     })
     req.on('error', no).setTimeout(1200, () => req.destroy(Error()))
@@ -173,7 +176,7 @@ export function terminalPreview({ items, focus, unit, view, times }) {
     (/^[a-zA-Z]/.test(unit) ? ' ' : '') + safe(unit)
   const labels = rows.map(i => {
     const label = '[' + states[i.status] + '] ' + safe(i.name)
-    if (i.value != null || !i.from.length || !['flow', 'impact', 'layers'].includes(view)) return label
+    if (!i.from.length || !['flow', 'impact', 'layers'].includes(view)) return label
     const parent = items.find(p => p.id === i.from[0])
     const other = i.from.length > 1 ? ' 외 ' + (i.from.length - 1) + '개' : ''
     return safe(parent.name) + other + ' → ' + label
@@ -216,6 +219,32 @@ export function terminalPreview({ items, focus, unit, view, times }) {
   return lines.join('\n')
 }
 
+// Only emit a reader link as part of the finished chart. Keep the writer handle out
+// of the copyable text, even when the caller wants live updates.
+export function cliMarkdown(data, link) {
+  const preview = terminalPreview(data)
+  if (!preview.trim()) throw Error()
+  const chart = '```text\n' + preview + '\n```'
+  if (!link) return chart
+  if (!/^http:\/\/127\.0\.0\.1:\d{4,5}\/#([a-f0-9]{48})$/.test(link)) throw Error()
+  return chart + '\n**[자세한 내용은 브라우저에서 확인하세요 ↗](' + link + ')**'
+}
+
+async function start(data) {
+  const owner = locateOwner(process.ppid, inspect)
+  const worker = fork(here, ['child'], { detached: true, stdio: ['ignore','ignore','ignore','ipc'], env: {} })
+  const ready = await new Promise((yes, no) => {
+    const timer = setTimeout(() => { worker.kill(); no(Error()) }, 2000)
+    worker.once('exit', () => { clearTimeout(timer); no(Error()) })
+    worker.once('message', msg => { clearTimeout(timer); yes(msg) })
+    worker.once('error', no)
+    worker.send({ data, owner })
+  })
+  worker.disconnect()
+  worker.unref()
+  return ready
+}
+
 async function main() {
   const op = process.argv[2]
   if (op === 'child' && process.send) {
@@ -231,27 +260,20 @@ async function main() {
     })
     return
   }
+  if (!['show', 'start', 'update'].includes(op)) throw Error()
   const input = await read(process.stdin)
-  if (op === 'update') {
-    const data = scene(input.scene)
-    await publish(input.handle, data)
-    console.log(JSON.stringify({ preview: terminalPreview(data) }))
-    return
+  const data = displayScene(op === 'update' ? input.scene : input)
+  if (!data) return
+  let session
+  try {
+    session = op === 'update' ? { link: await publish(input.handle, data) } : await start(data)
+  } catch {
+    // A denied browser session or stale handle must not hide the current chart.
+    session = {}
   }
-  if (op !== 'start') throw Error()
-  const data = scene(input)
-  const owner = locateOwner(process.ppid, inspect)
-  const worker = fork(here, ['child'], { detached: true, stdio: ['ignore','ignore','ignore','ipc'], env: {} })
-  const ready = await new Promise((yes, no) => {
-    const timer = setTimeout(() => { worker.kill(); no(Error()) }, 2000)
-    worker.once('exit', () => { clearTimeout(timer); no(Error()) })
-    worker.once('message', msg => { clearTimeout(timer); yes(msg) })
-    worker.once('error', no)
-    worker.send({ data, owner })
-  })
-  worker.disconnect()
-  worker.unref()
-  console.log(JSON.stringify({ ...ready, preview: terminalPreview(data) }))
+  const markdown = cliMarkdown(data, session.link)
+  if (op === 'show') console.log(markdown)
+  else console.log(JSON.stringify({ markdown, handle: session.handle }))
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === here) main().catch(() => {

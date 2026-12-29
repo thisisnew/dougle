@@ -1,5 +1,5 @@
 import { scene, views, states, shareCounts } from './scene.mjs'
-export { scene }
+export { scene, displayScene } from './scene.mjs'
 
 const colors = { ok: '#65e5dc', alert: '#ff8969', suspect: '#ffcf76', unknown: '#a2b7cc' }
 const fmt = n => n.toLocaleString('ko-KR', { maximumSignificantDigits: 17 })

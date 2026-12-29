@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { mount, scene } from '../../../../dougle-ask/assets/view.mjs';
+import { mount, displayScene } from '../../../../dougle-ask/assets/view.mjs';
 import css from '../../../../dougle-ask/assets/view.css?raw';
 
 export interface AskView {
@@ -12,7 +12,10 @@ export function Investigation({ view }: { view: AskView }) {
   const draw = useRef<ReturnType<typeof mount>>();
   const snapshot = view.latest;
   useLayoutEffect(() => {
-    if (open && element.current && snapshot) {
+    if (!snapshot) {
+      draw.current = undefined;
+      setOpen(false);
+    } else if (open && element.current) {
       draw.current ??= mount(element.current, css);
       draw.current(snapshot);
     }
@@ -27,6 +30,6 @@ export function Investigation({ view }: { view: AskView }) {
 }
 
 export function acceptView(view: AskView, input: unknown) {
-  try { view.latest = scene(input); }
+  try { view.latest = displayScene(input); }
   catch { /* An invalid visual must never replace evidence or hide the answer. */ }
 }

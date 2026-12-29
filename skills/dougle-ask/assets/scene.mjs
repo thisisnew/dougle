@@ -110,6 +110,24 @@ export function scene(input) {
     view, unit, focus, items, ...(items.some(i => i.series) ? { times: times.slice() } : {}) }
 }
 
+// The host decides whether a visual helps answer this turn. Guard against empty
+// diagrams and single readings here, before opening a browser session or GUI card.
+export function displayScene(input) {
+  const mode = input?.mode ?? 'auto'
+  if (mode === 'text') return null
+  requireField(mode === 'auto' || mode === 'visual')
+  const data = scene(input)
+  if (mode === 'visual') return data
+  const observed = data.items.filter(i => i.status === 'ok' || i.status === 'alert')
+  if (observed.some(i => i.expected != null || i.series)) return data
+  if (['value', 'rate'].some(key => observed.filter(i => i[key] != null).length >= 2)) return data
+  if (['flow', 'impact', 'layers'].includes(data.view) &&
+      observed.some(i => i.from.some(parent => observed.some(p => p.id === parent)))) return data
+  // A confirmed contrast can identify a target even without numerical readings.
+  if (observed.some(i => i.status === 'alert') && observed.some(i => i.status === 'ok')) return data
+  return null
+}
+
 // Only closed vocabulary and counts go into a shareable image. No model strings, identifiers or URLs.
 export function shareCounts(data) {
   return Object.keys(states).map(key => ({ label: states[key], count: data.items.filter(i => i.status === key).length }))
